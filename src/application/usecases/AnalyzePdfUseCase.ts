@@ -47,7 +47,8 @@ export class AnalyzePdfUseCase {
 
   async execute(pdfPath: string): Promise<BiologicalAnalysis> {
     try {
-      this.notifyStepStarted("Uploading document");
+      // Start the extraction process
+      this.notifyStepStarted("Uploading document to Mistral");
 
       const progressProcessor = new AnalysisProgressAdapter(
         (step) => this.notifyStepStarted(step),
@@ -55,7 +56,7 @@ export class AnalyzePdfUseCase {
       );
 
       setTimeout(() => {
-        this.notifyStepCompleted("Uploading document");
+        this.notifyStepCompleted("Uploading document to Mistral");
       }, 1000);
 
       const ocrResult = await this.ocrService.extractDataFromPdf(

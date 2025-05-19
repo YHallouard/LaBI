@@ -6,7 +6,7 @@ import {
 import { UserProfile } from "../../domain/UserProfile";
 import { UserProfileRepository } from "../../ports/repositories/UserProfileRepository";
 
-export class ReferenceRangeService {
+export class GetReferenceRangeUseCase {
   private referenceRangeCalculator: ReferenceRangeCalculator;
   private userProfileRepository: UserProfileRepository;
   private userProfile: UserProfile | null = null;
@@ -37,7 +37,7 @@ export class ReferenceRangeService {
     this.userProfile = null;
   }
 
-  getReferenceRange(labKey: string, analysisDate: Date): ReferenceRange {
+  execute(labKey: string, analysisDate: Date): ReferenceRange {
     return this.referenceRangeCalculator.calculateReferenceRange(
       labKey,
       analysisDate,
@@ -45,23 +45,19 @@ export class ReferenceRangeService {
     );
   }
 
-  getReferenceRangeForAnalysis(
+  getForAnalysis(
     analysis: BiologicalAnalysis,
     labKey: string
   ): ReferenceRange {
-    return this.getReferenceRange(labKey, analysis.date);
+    return this.execute(labKey, analysis.date);
   }
 
-  generateChartReferenceRangesByDates(
+  generateChartRangesByDates(
     labKey: string,
     dates: Date[]
   ): ReferenceRange[] {
     return dates.map((date) =>
-      this.referenceRangeCalculator.calculateReferenceRange(
-        labKey,
-        date,
-        this.userProfile
-      )
+      this.execute(labKey, date)
     );
   }
-}
+} 

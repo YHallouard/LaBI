@@ -14,6 +14,17 @@ import { ScreenLayout } from "../components/ScreenLayout";
 import { Ionicons } from "@expo/vector-icons";
 import { ManualImportModal } from "../components/ManualImportModal";
 
+// Définir les étapes de traitement une seule fois pour tout le composant
+const PROCESSING_STEPS = [
+  "Uploading document to Mistral",
+  "Extracting date",
+  ...Object.keys(LAB_VALUE_CATEGORIES).map(
+    (category) => `Analyzing ${category}`
+  ),
+  "Saving analysis",
+  "Delete Document From Mistral",
+];
+
 type UploadScreenProps = {
   navigation: StackNavigationProp<UploadStackParamList, "UploadScreen">;
   analyzePdfUseCase: AnalyzePdfUseCase | null;
@@ -60,6 +71,72 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
     setSuccessMessage("Analyse enregistrée avec succès");
     setTimeout(() => setSuccessMessage(null), 4000);
   };
+
+  const analyzePdfDocument = async (
+    pdfUri: string,
+    useCase: AnalyzePdfUseCase
+  ): Promise<void> => {
+    const onProcessingStepStarted: ProcessingStepCallback = (step: string) => {
+      console.log(`Step started: ${step}`);
+      setProcessingStep(step);
+    };
+
+    const onProcessingStepCompleted: ProcessingStepCallback = (
+      step: string
+    ) => {
+      console.log(`Step completed: ${step}`);
+      setCompletedSteps((prev) => [...prev, step]);
+      setProcessingStep(null);
+      
+      // Vérifier si c'était la dernière étape
+      setTimeout(() => {
+        if (completedSteps.length + 1 === PROCESSING_STEPS.length) {
+          console.log("All steps completed, showing success message");
+          setSuccessMessage("Analysis extracted and saved successfully");
+          setTimeout(() => setSuccessMessage(null), 5000);
+        }
+      }, 100); // Petit délai pour s'assurer que l'état est à jour
+    };
+
+    setCompletedSteps([]);
+
+    try {
+      useCase.onProcessingStepStarted(onProcessingStepStarted);
+      useCase.onProcessingStepCompleted(onProcessingStepCompleted);
+
+      await useCase.execute(pdfUri);
+      
+      // Délai additionnel après l'exécution pour s'assurer que tous les callbacks ont été traités
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Vérifier s'il reste des étapes manquantes
+      const missingSteps = PROCESSING_STEPS.filter(
+        step => !completedSteps.includes(step)
+      );
+      
+      // S'il reste des étapes manquantes, ne pas afficher le message de succès tout de suite
+      if (missingSteps.length === 0) {
+        setSuccessMessage("Analysis extracted and saved successfully");
+        setTimeout(() => setSuccessMessage(null), 5000);
+      }
+    } finally {
+      useCase.removeProcessingListeners();
+    }
+  };
+
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  const handleDocumentProcessingError = (err: any): void => {
+    Alert.alert("Error", "Failed to process PDF. Please check the logs.");
+  };
+
+  const navigateToSettings = (): void => {
+    (navigation as any).navigate("Home", { screen: "SettingsScreen" });
+  };
+
+  if (isLoadingApiKey || isInitialLoading) {
+    return <LoadingView />;
+  }
 
   return (
     <ScreenLayout scrollable={false}>
@@ -167,17 +244,40 @@ const ImportOptionCard: React.FC<ImportOptionCardProps> = ({
       )}
     </View>
 
-    <Text style={styles.cardTitle}>{title}</Text>
-    <Text style={styles.cardDescription}>{description}</Text>
+const ProcessingStepsIndicator = ({
+  processingStep,
+  completedSteps,
+}: {
+  processingStep: string | null;
+  completedSteps: string[];
+}) => {
+  return (
+    <View style={styles.processingStepsContainer}>
+      {PROCESSING_STEPS.map((step) => {
+        const isCompleted = completedSteps.includes(step);
+        const isInProgress = processingStep === step;
 
-    <View style={styles.cardBottom}>
-      {footer && footerIcon && (
-        <View style={styles.footer}>
-          <Ionicons name={footerIcon} size={14} color="#5a7184" />
-          <Text style={styles.footerText}>{footer}</Text>
-        </View>
-      )}
-      <Ionicons name="chevron-forward" size={20} color="#95aac9" style={styles.chevron} />
+        return (
+          <View key={step} style={styles.processingStepRow}>
+            {isCompleted ? (
+              <Ionicons name="checkmark-circle" size={24} color="#00d97e" />
+            ) : isInProgress ? (
+              <ActivityIndicator size="small" color="#2c7be5" />
+            ) : (
+              <Ionicons name="ellipse-outline" size={24} color="#95aac9" />
+            )}
+            <Text
+              style={[
+                styles.processingStepText,
+                isCompleted && styles.completedStepText,
+                isInProgress && styles.activeStepText,
+              ]}
+            >
+              {step}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   </TouchableOpacity>
 );
