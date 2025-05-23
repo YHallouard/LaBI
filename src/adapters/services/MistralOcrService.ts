@@ -161,9 +161,117 @@ export class MistralOcrService implements OcrService {
       this.mergeCategoryIntoResult(result, data);
     }
 
-    if (extraction.missingCategories.length > 0) {
-      (result as Record<string, unknown>).missingCategories =
-        extraction.missingCategories;
+    return response.json();
+  }
+
+  private async getSignedUrlForFile(fileId: string): Promise<{ url: string }> {
+    return await this.client.files.getSignedUrl({
+      fileId: fileId,
+    });
+  }
+
+  private async sendChatCompletionRequestForCategory(
+    documentUrl: string,
+    category: string,
+    labKeys: string[]
+  ) {
+    return await this.client.chat.complete({
+      model: "mistral-medium-latest",//"mistral-large-latest",
+      messages: [
+        {
+          role: "system",
+          content: this.createSystemPromptForCategory(category, labKeys),
+        },
+        {
+          role: "user",
+          content: this.createUserPromptWithDocumentUrlForCategory(
+            documentUrl,
+            category,
+            labKeys
+          ),
+        },
+      ],
+    });
+  }
+
+  private async sendChatCompletionRequestForDate(documentUrl: string) {
+    return await this.client.chat.complete({
+      model: "mistral-small-latest",
+      messages: [
+        {
+          role: "system",
+          content:
+            'Extract only the DATE of the laboratory analysis. It should be in the header of the first page. Return in JSON format: {"DATE": "YYYY-MM-DD"}. No other text.',
+        },
+        {
+          role: "user",
+          content: this.createUserPromptWithDocumentUrlForDate(documentUrl),
+        },
+      ],
+    });
+  }
+
+  private createSystemPromptForCategory(
+    category: string,
+    labKeys: string[]
+  ): string {
+    return `Please extract only the following laboratory values from the "${category}" category: ${labKeys
+      .map((key) => `${key} (${LAB_VALUE_UNITS[key]})`)
+      .join(", ")}. 
+
+IMPORTANT: For any lab values not found in the document, use null instead of omitting them. Format must be: {"lab_value_name": null} for missing values.
+
+Return only JSON data with no additional text or explanation.`;
+  }
+
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  private createUserPromptWithDocumentUrlForCategory(
+    documentUrl: string,
+    category: string,
+    labKeys: string[]
+  ): any[] {
+    return [
+      {
+        type: "text",
+        text: `Extrait uniquement les valeurs suivantes de la catégorie "${category}" dans cette analyse de laboratoire sous forme de json: ${labKeys.join(
+          ", "
+        )}. 
+                    
+IMPORTANT: Pour les valeurs qui ne sont pas présentes dans le document, utilise null au lieu de les omettre.
+
+Exemple attendu: 
+{
+  "${labKeys[0]}": {"value": 4.5, "unit": "${LAB_VALUE_UNITS[labKeys[0]]}"},
+  "${labKeys[1]}": null
+}`,
+      },
+      {
+        type: "document_url",
+        documentUrl: documentUrl,
+      },
+    ];
+  }
+
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  private createUserPromptWithDocumentUrlForDate(documentUrl: string): any[] {
+    return [
+      {
+        type: "text",
+        text: `Extrait uniquement la DATE de cette analyse de laboratoire au format YYYY-MM-DD.
+        
+Retourne seulement: {"DATE": "YYYY-MM-DD"}`,
+      },
+      {
+        type: "document_url",
+        documentUrl: documentUrl,
+      },
+    ];
+  }
+
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  private extractContentFromResponse(chatResponse: any): string {
+    if (!chatResponse.choices || chatResponse.choices.length === 0) {
+      throw new Error("Invalid response format from Mistral API");
     }
 
     return result;
