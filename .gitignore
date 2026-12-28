@@ -39,6 +39,8 @@ yarn-error.*
 # ios and android
 ios/*
 android/*
+# sauf le script que Xcode Cloud doit trouver après le clone
+!ios/ci_scripts/
 
 # cursor
 .cursor/*

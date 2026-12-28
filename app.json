@@ -76,7 +76,8 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "./plugins/with-hemea-native"
     ]
   }
 }

@@ -85,19 +85,41 @@ This application demonstrates a clean architecture approach to mobile developmen
 - Dependency injection for services and repositories
 - Clean interfaces between different layers
 
-## Deploy on Iphone
+## Build
 
-List all devices
+Un seul chemin, le même en local et en CI (`.github/workflows/build.yml`) :
+
+```bash
+npm run build:android              # APK debug
+npm run build:ios                  # simulateur (sur Mac)
+npm run build:android -- --release # .aab et .apk
+APPLE_TEAM_ID=XXXX npm run build:ios -- --release   # archive pour TestFlight
+```
+
+Le script vérifie les outils (Node de `.nvmrc`, JDK 17), fait `npm ci`, lance les
+tests, **régénère `ios/` et `android/` de zéro** puis compile.
+Ne rien modifier à la main dans ces deux dossiers : les retouches natives vont
+dans `plugins/with-hemea-native.js`.
+
+Sur un iPhone branché, après un `npm run build:ios` :
 
 ```bash
 xcrun xctrace list devices
+npx expo run:ios --device "<identifiant>" --configuration Release
 ```
 
-Prebuild & deploy
+Sur Xcode Cloud, `ios/ci_scripts/ci_post_clone.sh` (seul fichier versionné de
+`ios/`) lance `scripts/xcode-cloud.sh`, qui génère le workspace `Hma`.
 
-```bash
-npx expo prebuild && npx expo run:ios --device "00XXXXXX-XXXXXXXXXXXX1E" --configuration Release
-```
+## Versions
+
+[release-please](https://github.com/googleapis/release-please) tient une PR de
+version à jour à partir des messages de commit (`fix:`, `feat:`, `feat!:`). La
+fusionner crée le tag et la release, met à jour `package.json` et `app.json`, et
+construit Android. Les PR se fusionnent en *squash*, avec un titre de cette forme.
+
+Pour signer Android en CI : secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
 ## License
 

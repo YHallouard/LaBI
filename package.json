@@ -19,9 +19,8 @@
     "postinstall": "patch-package",
     "sync-version": "node scripts/sync-version.js",
     "prebuild": "npm run sync-version",
-    "fix-xcode": "node ios-scripts/xcode-project-fix.js",
-    "ios-build": "node ios-scripts/xcode-project-fix.js && npm run ios",
-    "prepare-testflight": "node ios-scripts/prepare-testflight.js"
+    "build:ios": "node scripts/build.js ios",
+    "build:android": "node scripts/build.js android"
   },
   "dependencies": {
     "@ai-sdk/mistral": "3.0.36",
@@ -79,7 +78,7 @@
   "devDependencies": {
     "@babel/core": "^7.26.0",
     "@eslint/js": "9.26.0",
-    "@react-native-community/cli": "latest",
+    "@react-native-community/cli": "18.0.0",
     "@stryker-mutator/core": "^7.3.0",
     "@stryker-mutator/jest-runner": "^7.3.0",
     "@stryker-mutator/typescript-checker": "^7.3.0",
@@ -111,5 +110,8 @@
     "*.{json,md}": [
       "prettier --write"
     ]
+  },
+  "engines": {
+    "node": ">=22.15.0 <23"
   }
 }

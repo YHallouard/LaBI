@@ -1,0 +1,91 @@
+/**
+ * Toutes les retouches natives de l'app. `expo prebuild --clean` régénère
+ * `ios/` et `android/` : rien ne doit être modifié à la main dans ces dossiers.
+ */
+const fs = require("fs");
+const path = require("path");
+const {
+  withAndroidManifest,
+  withDangerousMod,
+  withXcodeProject,
+  AndroidConfig,
+} = require("expo/config-plugins");
+
+const OPTIONAL_FEATURES = [
+  "android.hardware.microphone",
+  "android.hardware.camera",
+  "android.hardware.faketouch",
+  "android.hardware.screen.portrait",
+];
+
+const withXcodeSettings = (config) =>
+  withXcodeProject(config, (config) => {
+    const configurations = config.modResults.pbxXCBuildConfigurationSection();
+    for (const entry of Object.values(configurations)) {
+      if (!entry.buildSettings) continue;
+      entry.buildSettings.ENABLE_USER_SCRIPT_SANDBOXING = "NO";
+      if (entry.name === "Release") {
+        // TestFlight demande les dSYM.
+        entry.buildSettings.DEBUG_INFORMATION_FORMAT = '"dwarf-with-dsym"';
+      }
+    }
+    return config;
+  });
+
+const withOptionalFeatures = (config) =>
+  withAndroidManifest(config, (config) => {
+    const { manifest } = config.modResults;
+    manifest["uses-feature"] = [
+      ...(manifest["uses-feature"] ?? []).filter(
+        (feature) => !OPTIONAL_FEATURES.includes(feature.$["android:name"])
+      ),
+      ...OPTIONAL_FEATURES.map((name) => ({
+        $: { "android:name": name, "android:required": "false" },
+      })),
+    ];
+    const activity = AndroidConfig.Manifest.getMainActivityOrThrow(
+      config.modResults
+    );
+    activity.$["android:screenOrientation"] = "fullSensor";
+    return config;
+  });
+
+// Xcode Cloud exige ce fichier dans le dépôt, à cet endroit : il est versionné,
+// et réécrit ici parce que `prebuild --clean` efface `ios/`.
+const XCODE_CLOUD_HOOK = `#!/bin/sh
+exec sh "$(dirname "$0")/../../scripts/xcode-cloud.sh"
+`;
+
+const withXcodeCloudHook = (config) =>
+  withDangerousMod(config, [
+    "ios",
+    (config) => {
+      const directory = path.join(
+        config.modRequest.platformProjectRoot,
+        "ci_scripts"
+      );
+      fs.mkdirSync(directory, { recursive: true });
+      const hook = path.join(directory, "ci_post_clone.sh");
+      fs.writeFileSync(hook, XCODE_CLOUD_HOOK);
+      fs.chmodSync(hook, 0o755);
+      return config;
+    },
+  ]);
+
+// Play Store exige un numéro croissant : 1.5.0 devient 10500.
+const withVersionCode = (config) => {
+  const [major, minor, patch] = config.version.split(".").map(Number);
+  config.android = {
+    ...config.android,
+    versionCode: major * 10000 + minor * 100 + patch,
+  };
+  return config;
+};
+
+module.exports = (config) =>
+  [
+    withVersionCode,
+    withXcodeSettings,
+    withOptionalFeatures,
+    withXcodeCloudHook,
+  ].reduce((result, plugin) => plugin(result), config);

@@ -10,7 +10,7 @@ console.log(`Current version from package.json: ${version}`);
 const appJsonPath = path.join(__dirname, '..', 'app.json');
 const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
 appJson.expo.version = version;
-fs.writeFileSync(appJsonPath, JSON.stringify(appJson, null, 2));
+fs.writeFileSync(appJsonPath, `${JSON.stringify(appJson, null, 2)}\n`);
 console.log(`Updated app.json with version: ${version}`);
 
 try {
