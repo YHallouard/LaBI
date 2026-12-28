@@ -118,8 +118,17 @@ version à jour à partir des messages de commit (`fix:`, `feat:`, `feat!:`). La
 fusionner crée le tag et la release, met à jour `package.json` et `app.json`, et
 construit Android. Les PR se fusionnent en *squash*, avec un titre de cette forme.
 
-Pour signer Android en CI : secrets `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+Secrets Android, à ajouter dans l'environnement GitHub `release`
+(*Settings → Environments*), limité à `main` :
+
+| Secret | Rôle |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | clé de signature (`base64 -w0 release.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | ses accès |
+| `PLAY_SERVICE_ACCOUNT_JSON` | compte de service autorisé dans la Play Console |
+
+Avec la clé Play, chaque release part en brouillon sur la piste de test interne.
+Le tout premier envoi d'une app se fait à la main dans la console.
 
 ## Modèle de lecture
 
