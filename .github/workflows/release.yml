@@ -24,6 +24,10 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-24.04
+    # Porte les secrets ; limité à la branche main.
+    environment: release
+    env:
+      HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,3 +55,16 @@ jobs:
           path: |
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/*.apk
+      # Piste de test interne, l'équivalent de TestFlight. Sauté tant que la clé
+      # Play ou la clé de signature manque (Play refuse la clé de debug).
+      - name: Envoi sur le Play Store
+        if: env.HAS_PLAY_KEY == 'true' && env.ANDROID_KEYSTORE_PATH != ''
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.anonymous.hemea
+          track: internal
+          # `draft` tant que l'app n'a jamais été publiée ; ensuite, mettre la
+          # variable PLAY_RELEASE_STATUS à `completed`.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          releaseFiles: android/app/build/outputs/bundle/release/*.aab
