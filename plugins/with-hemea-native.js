@@ -7,9 +7,14 @@ const path = require("path");
 const {
   withAndroidManifest,
   withDangerousMod,
+  withAppBuildGradle,
+  withPodfile,
   withXcodeProject,
   AndroidConfig,
 } = require("expo/config-plugins");
+
+// Même version que `onnxruntime-react-native` dans package.json.
+const ORT_VERSION = require("onnxruntime-react-native/package.json").version;
 
 const OPTIONAL_FEATURES = [
   "android.hardware.microphone",
@@ -17,6 +22,29 @@ const OPTIONAL_FEATURES = [
   "android.hardware.faketouch",
   "android.hardware.screen.portrait",
 ];
+
+/** onnxruntime-react-native demande `latest.integration` : on fige la version. */
+const pinAndroidOrt = (config) =>
+  withAppBuildGradle(config, (config) => {
+    config.modResults.contents += `
+rootProject.allprojects {
+    configurations.all {
+        resolutionStrategy.force "com.microsoft.onnxruntime:onnxruntime-android:${ORT_VERSION}"
+    }
+}
+`;
+    return config;
+  });
+
+/** Idem côté iOS, où le podspec ne donne aucune version. */
+const pinIosOrt = (config) =>
+  withPodfile(config, (config) => {
+    config.modResults.contents = config.modResults.contents.replace(
+      /^target .+ do$/m,
+      (target) => `${target}\n  pod 'onnxruntime-c', '${ORT_VERSION}'`
+    );
+    return config;
+  });
 
 const withXcodeSettings = (config) =>
   withXcodeProject(config, (config) => {
@@ -85,6 +113,8 @@ const withVersionCode = (config) => {
 module.exports = (config) =>
   [
     withVersionCode,
+    pinAndroidOrt,
+    pinIosOrt,
     withXcodeSettings,
     withOptionalFeatures,
     withXcodeCloudHook,

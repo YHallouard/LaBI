@@ -37,6 +37,10 @@ interface AnalysisEditModalProps {
   onSave: (analysis: BiologicalAnalysis) => Promise<void>;
   onSaved?: (analysis: BiologicalAnalysis) => void;
   onClose: () => void;
+  /** Clés dont la valeur lue est incertaine : signalées à la vérification. */
+  doubtfulKeys?: string[];
+  /** Avertissements de lecture affichés avant l'enregistrement. */
+  warnings?: string[];
 }
 
 const DecimalInput = ({
@@ -84,6 +88,8 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   onSave,
   onSaved,
   onClose,
+  doubtfulKeys = [],
+  warnings = [],
 }) => {
   const [editedValues, setEditedValues] = useState<Record<string, LabValue>>(
     {}
@@ -264,16 +270,28 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         displayValue.value != null &&
         (displayValue.value < refRange.min ||
           displayValue.value > refRange.max);
+      const isDoubtful = doubtfulKeys.includes(labKey);
 
       return (
         <View
           style={[
             styles.labValueContainer,
             isOutOfRange ? styles.outOfRange : null,
+            isDoubtful ? styles.doubtful : null,
           ]}
         >
           <View style={styles.labHeaderRow}>
             <Text style={styles.labValueName}>{labKey}</Text>
+            {isDoubtful && (
+              <View style={styles.doubtfulBadge}>
+                <Ionicons
+                  name="alert-circle"
+                  size={14}
+                  color={colorPalette.feedback.warning}
+                />
+                <Text style={styles.doubtfulBadgeText}>To verify</Text>
+              </View>
+            )}
             <Switch
               value={activeMetrics[labKey]}
               onValueChange={(value) => handleMetricToggle(labKey, value)}
@@ -317,7 +335,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         </View>
       );
     },
-    [editedValues, activeMetrics, rawInputs, editedDate]
+    [editedValues, activeMetrics, rawInputs, editedDate, doubtfulKeys]
   );
 
   const sections = useMemo(
@@ -413,6 +431,26 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
             </View>
           )}
         </View>
+
+        {warnings.length > 0 && (
+          <View style={styles.warningsBanner}>
+            <View style={styles.warningsHeader}>
+              <Ionicons
+                name="warning-outline"
+                size={18}
+                color={colorPalette.feedback.warning}
+              />
+              <Text style={styles.warningsTitle}>
+                Please verify before saving
+              </Text>
+            </View>
+            {warnings.map((warning, index) => (
+              <Text key={index} style={styles.warningText}>
+                {warning}
+              </Text>
+            ))}
+          </View>
+        )}
 
         <ResponsiveSectionList
           sections={sections}
@@ -564,6 +602,46 @@ const styles = StyleSheet.create({
   outOfRange: {
     borderLeftWidth: 4,
     borderLeftColor: colorPalette.feedback.error,
+  },
+  doubtful: {
+    borderLeftWidth: 4,
+    borderLeftColor: colorPalette.feedback.warning,
+  },
+  doubtfulBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginRight: 8,
+  },
+  doubtfulBadgeText: {
+    fontSize: 12,
+    color: colorPalette.feedback.warning,
+    marginLeft: 4,
+    fontWeight: "600",
+  },
+  warningsBanner: {
+    backgroundColor: "rgba(255, 193, 7, 0.12)",
+    borderColor: colorPalette.feedback.warning,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginHorizontal: 16,
+    marginTop: 12,
+  },
+  warningsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  warningsTitle: {
+    fontSize: 14,
+    fontWeight: "bold",
+    color: colorPalette.neutral.main,
+    marginLeft: 6,
+  },
+  warningText: {
+    fontSize: 12,
+    color: colorPalette.neutral.main,
+    marginTop: 2,
   },
   labHeaderRow: {
     flexDirection: "row",

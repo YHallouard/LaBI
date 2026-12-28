@@ -4,8 +4,8 @@ Héméa is a React Native (Expo) application for tracking biological analyses re
 
 ## Features
 
-- Upload PDF lab reports
-- OCR to automatically extract values from reports
+- Import PDF or photo lab reports
+- On-device extraction of values from reports
 - Track and visualize values over time
 - Local database storage on the device
 
@@ -74,7 +74,7 @@ The mutation score indicates the percentage of mutations that were caught by tes
 - TypeScript
 - Expo SQLite for local storage
 - React Navigation for navigation
-- Mistral API for OCR processing
+- ONNX Runtime with an on-device model for document reading
 - React Native Chart Kit for visualizations
 
 ## Development
@@ -97,7 +97,7 @@ APPLE_TEAM_ID=XXXX npm run build:ios -- --release   # archive pour TestFlight
 ```
 
 Le script vérifie les outils (Node de `.nvmrc`, JDK 17), fait `npm ci`, lance les
-tests, **régénère `ios/` et `android/` de zéro** puis compile.
+tests, récupère le modèle, **régénère `ios/` et `android/` de zéro** puis compile.
 Ne rien modifier à la main dans ces deux dossiers : les retouches natives vont
 dans `plugins/with-hemea-native.js`.
 
@@ -120,6 +120,23 @@ construit Android. Les PR se fusionnent en *squash*, avec un titre de cette form
 
 Pour signer Android en CI : secrets `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+## Modèle de lecture
+
+Embarqué dans l'app au build, d'après `model.lock.json` (dépôt Hugging Face,
+commit, sha256). Pour publier un nouveau modèle : renseigner `repo`, puis
+
+```bash
+npm run model -- --update <commit sur 40 caractères>
+```
+
+Essayer un export local sans le publier :
+
+```bash
+MODEL_DIR=/chemin/vers/export npm run model && npx expo run:ios
+```
+
+Sans modèle, l'app se construit (hors release) et propose la saisie manuelle.
 
 ## License
 

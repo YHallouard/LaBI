@@ -4,94 +4,51 @@ import {
   AgentEvent,
 } from "../../application/agents/AgentEventBus";
 
-export type AnalysisStepStatus =
-  | "pending"
-  | "in_progress"
-  | "completed"
-  | "failed";
+export type AnalysisStepStatus = "in_progress" | "completed" | "failed";
 
-function buildInitialStepStates(
-  orderedStepLabels: readonly string[]
-): Map<string, AnalysisStepStatus> {
-  const next = new Map<string, AnalysisStepStatus>();
-  for (const label of orderedStepLabels) {
-    next.set(label, "pending");
-  }
-  return next;
+export interface AnalysisStep {
+  label: string;
+  status: AnalysisStepStatus;
 }
 
-export function useAnalysisProgress(
-  eventBus: AgentEventBus | undefined,
-  orderedStepLabels: readonly string[]
-): {
-  stepStates: Map<string, AnalysisStepStatus>;
-  reset: () => void;
-  isAllCompleted: boolean;
-  hasAnyFailed: boolean;
-} {
-  const [stepStates, setStepStates] = useState<Map<string, AnalysisStepStatus>>(
-    () => buildInitialStepStates(orderedStepLabels)
-  );
+const STATUS_BY_EVENT = {
+  "step.started": "in_progress",
+  "step.completed": "completed",
+  "step.failed": "failed",
+} as const;
 
-  const reset = useCallback(() => {
-    setStepStates(buildInitialStepStates(orderedStepLabels));
-  }, [orderedStepLabels]);
+/**
+ * Les étapes de l'analyse, dans l'ordre où elles démarrent. Aucune liste n'est
+ * fixée d'avance : une étape trop rapide pour être annoncée n'apparaît pas.
+ */
+export function useAnalysisProgress(eventBus: AgentEventBus | undefined): {
+  steps: AnalysisStep[];
+  reset: () => void;
+} {
+  const [steps, setSteps] = useState<AnalysisStep[]>([]);
+  const reset = useCallback(() => setSteps([]), []);
 
   useEffect(() => {
-    if (!eventBus) {
-      return;
-    }
-
-    const labelSet = new Set(orderedStepLabels);
-
-    const applyEvent = (event: AgentEvent) => {
-      if (event.type === "step.started") {
-        if (!labelSet.has(event.label)) {
-          return;
-        }
-        setStepStates((prev) => {
-          const next = new Map(prev);
-          next.set(event.label, "in_progress");
-          return next;
-        });
+    if (!eventBus) return;
+    return eventBus.on((event: AgentEvent) => {
+      if (
+        event.type !== "step.started" &&
+        event.type !== "step.completed" &&
+        event.type !== "step.failed"
+      ) {
         return;
       }
-      if (event.type === "step.completed") {
-        if (!labelSet.has(event.label)) {
-          return;
-        }
-        setStepStates((prev) => {
-          const next = new Map(prev);
-          next.set(event.label, "completed");
-          return next;
-        });
-        return;
-      }
-      if (event.type === "step.failed") {
-        if (!labelSet.has(event.label)) {
-          return;
-        }
-        setStepStates((prev) => {
-          const next = new Map(prev);
-          next.set(event.label, "failed");
-          return next;
-        });
-      }
-    };
+      const step = {
+        label: event.label,
+        status: STATUS_BY_EVENT[event.type],
+      };
+      setSteps((previous) =>
+        previous.some((s) => s.label === step.label)
+          ? previous.map((s) => (s.label === step.label ? step : s))
+          : [...previous, step]
+      );
+    });
+  }, [eventBus]);
 
-    const unsubscribe = eventBus.on(applyEvent);
-    return () => {
-      unsubscribe();
-    };
-  }, [eventBus, orderedStepLabels]);
-
-  const isAllCompleted = orderedStepLabels.every(
-    (label) => stepStates.get(label) === "completed"
-  );
-
-  const hasAnyFailed = orderedStepLabels.some(
-    (label) => stepStates.get(label) === "failed"
-  );
-
-  return { stepStates, reset, isAllCompleted, hasAnyFailed };
+  return { steps, reset };
 }

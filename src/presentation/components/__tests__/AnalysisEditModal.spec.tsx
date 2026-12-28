@@ -134,7 +134,9 @@ describe("AnalysisEditModal", () => {
         visible={true}
         analysis={realAnalysis}
         getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-        onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+        onSave={async (a) => {
+          await realUpdateAnalysisUseCase.execute(a);
+        }}
         onSaved={mockOnSave}
         onClose={mockOnClose}
         {...props}
@@ -158,7 +160,9 @@ describe("AnalysisEditModal", () => {
           visible={false}
           analysis={realAnalysis}
           getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-          onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+          onSave={async (a) => {
+            await realUpdateAnalysisUseCase.execute(a);
+          }}
           onSaved={mockOnSave}
           onClose={mockOnClose}
         />
@@ -496,7 +500,9 @@ describe("AnalysisEditModal", () => {
       fireEvent.press(getByText("Save"));
 
       await waitFor(() => {
-        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: "test-analysis-1" }));
+        expect(onSave).toHaveBeenCalledWith(
+          expect.objectContaining({ id: "test-analysis-1" })
+        );
         expect(mockOnSave).toHaveBeenCalled();
         expect(mockOnClose).toHaveBeenCalled();
       });
@@ -639,7 +645,9 @@ describe("AnalysisEditModal", () => {
           visible={true}
           analysis={newAnalysis}
           getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-          onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+          onSave={async (a) => {
+            await realUpdateAnalysisUseCase.execute(a);
+          }}
           onSaved={mockOnSave}
           onClose={mockOnClose}
         />
@@ -719,7 +727,9 @@ describe("AnalysisEditModal", () => {
           visible={true}
           analysis={realAnalysis}
           getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-          onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+          onSave={async (a) => {
+            await realUpdateAnalysisUseCase.execute(a);
+          }}
           onSaved={mockOnSave}
           onClose={mockOnClose}
           {...props}
@@ -994,6 +1004,59 @@ describe("AnalysisEditModal", () => {
       // Verify that the ranges are different (not just default values)
       expect(hemoglobinRange).not.toEqual({ min: 0, max: 0 });
       expect(leucocytesRange).not.toEqual({ min: 0, max: 0 });
+    });
+  });
+
+  describe("Verification flags (import review)", () => {
+    test("should flag doubtful keys with a To verify badge", () => {
+      // Given / When
+      const { getAllByText } = renderAnalysisEditModal({
+        doubtfulKeys: ["Hémoglobine"],
+      });
+
+      // Then
+      expect(getAllByText("To verify")).toHaveLength(1);
+    });
+
+    test("should flag each doubtful key", () => {
+      // Given / When
+      const { getAllByText } = renderAnalysisEditModal({
+        doubtfulKeys: ["Hémoglobine", "Leucocytes"],
+      });
+
+      // Then
+      expect(getAllByText("To verify")).toHaveLength(2);
+    });
+
+    test("should not flag any key when doubtfulKeys is empty", () => {
+      // Given / When
+      const { queryByText } = renderAnalysisEditModal({ doubtfulKeys: [] });
+
+      // Then
+      expect(queryByText("To verify")).toBeNull();
+    });
+
+    test("should display the warnings banner with each warning", () => {
+      // Given / When
+      const { getByText } = renderAnalysisEditModal({
+        warnings: [
+          "No collection date read on the document",
+          "Out of list: rdw = 12,5 % (not stored)",
+        ],
+      });
+
+      // Then
+      expect(getByText("Please verify before saving")).toBeTruthy();
+      expect(getByText("No collection date read on the document")).toBeTruthy();
+      expect(getByText("Out of list: rdw = 12,5 % (not stored)")).toBeTruthy();
+    });
+
+    test("should not display the warnings banner when there are no warnings", () => {
+      // Given / When
+      const { queryByText } = renderAnalysisEditModal({ warnings: [] });
+
+      // Then
+      expect(queryByText("Please verify before saving")).toBeNull();
     });
   });
 });

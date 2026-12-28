@@ -14,14 +14,12 @@ import { UploadScreen } from "../screens/upload/UploadScreen";
 import { AIImportScreen } from "../screens/upload/AIImportScreen";
 import { ChartScreen } from "../screens/charts/ChartScreen";
 import { SettingsScreen } from "../screens/settings/SettingsScreen";
-import { ApiKeySettingsScreen } from "../screens/settings/ApiKeySettingsScreen";
 import { DatabaseSettingsScreen } from "../screens/settings/DatabaseSettingsScreen";
 import { ProfileScreen } from "../screens/settings/ProfileScreen";
 import { HelpCenterScreen } from "../screens/settings/HelpCenterScreen";
 import { PrivacySecurityScreen } from "../screens/settings/PrivacySecurityScreen";
 import { AboutScreen } from "../screens/settings/AboutScreen";
 import { PrivacyPolicyWebViewScreen } from "../screens/settings/PrivacyPolicyWebViewScreen";
-import { MistralApiKeyTutorialScreen } from "../screens/settings/MistralApiKeyTutorialScreen";
 import { SyncScreen } from "../screens/settings/SyncScreen";
 import AnalysisDetailsScreen from "../screens/home/AnalysisDetailsScreen";
 import { AllAnalysesScreen } from "../screens/home/AllAnalysesScreen";
@@ -45,9 +43,6 @@ import {
 import { AnalyzePdfUseCase } from "../../domain/usecases/AnalyzePdfUseCase";
 import { UpdateAnalysisUseCase } from "../../domain/usecases/UpdateAnalysisUseCase";
 import { DeleteAnalysisUseCase } from "../../domain/usecases/DeleteAnalysisUseCase";
-import { SaveApiKeyUseCase } from "../../domain/usecases/SaveApiKeyUseCase";
-import { LoadApiKeyUseCase } from "../../domain/usecases/LoadApiKeyUseCase";
-import { DeleteApiKeyUseCase } from "../../domain/usecases/DeleteApiKeyUseCase";
 import { CalculateStatisticsUseCase } from "../../domain/usecases/CalculateStatisticsUseCase";
 import { ResetDatabaseUseCase } from "../../domain/usecases/ResetDatabaseUseCase";
 import { GetReferenceRangeUseCase } from "../../domain/usecases/GetReferenceRangeUseCase";
@@ -58,6 +53,7 @@ import { CalculateHealthMagnitudeUseCase } from "../../domain/usecases/Calculate
 import { RetrieveUserProfileUseCase } from "../../domain/usecases/RetrieveUserProfileUseCase";
 import { GetUserAgeUseCase } from "../../domain/usecases/GetUserAgeUseCase";
 
+import { ModelSource } from "../../ports/services/ModelSource";
 import { ProfileService } from "../../domain/services/ProfileService";
 
 import {
@@ -76,10 +72,8 @@ export interface AppNavigatorProps {
   getAnalysisByIdUseCase: GetAnalysisByIdUseCase | null;
   updateAnalysisUseCase: UpdateAnalysisUseCase | null;
   deleteAnalysisUseCase: DeleteAnalysisUseCase | null;
-  analyzePdfUseCase: AnalyzePdfUseCase | null;
-  saveApiKeyUseCase: SaveApiKeyUseCase | null;
-  loadApiKeyUseCase: LoadApiKeyUseCase | null;
-  deleteApiKeyUseCase: DeleteApiKeyUseCase | null;
+  analyzePdfUseCase: AnalyzePdfUseCase;
+  modelSource: ModelSource;
   getLabTestDataUseCase: GetLabTestDataUseCase | null;
   calculateStatisticsUseCase: CalculateStatisticsUseCase | null;
   resetDatabaseUseCase: ResetDatabaseUseCase | null;
@@ -90,16 +84,10 @@ export interface AppNavigatorProps {
   retrieveUserProfileUseCase: RetrieveUserProfileUseCase | null;
   getUserAgeUseCase: GetUserAgeUseCase | null;
   createAnalysisUseCase: CreateAnalysisUseCase | null;
-  isLoading: boolean;
-  apiKeyError: string | null;
   appError: string | null;
   forceReload: number;
-  onApiKeyDeleted: () => void;
-  onApiKeySaved: (apiKey: string) => Promise<void>;
   onManualReload: () => void;
-  checkAndLoadApiKey: () => Promise<void>;
 }
-
 
 const ErrorView = ({
   errorMessage,
@@ -129,7 +117,13 @@ const defaultStackOptions = {
     open: { animation: "timing" as const, config: { duration: 300 } },
     close: { animation: "timing" as const, config: { duration: 300 } },
   },
-  cardStyleInterpolator: ({ current, layouts }: { current: { progress: { interpolate: (config: object) => unknown } }; layouts: { screen: { width: number } } }) => ({
+  cardStyleInterpolator: ({
+    current,
+    layouts,
+  }: {
+    current: { progress: { interpolate: (config: object) => unknown } };
+    layouts: { screen: { width: number } };
+  }) => ({
     cardStyle: {
       transform: [
         {
@@ -149,7 +143,13 @@ const defaultStackOptions = {
       }),
     },
   }),
-  headerStyleInterpolator: ({ current, layouts }: { current: { progress: { interpolate: (config: object) => unknown } }; layouts: { screen: { width: number } } }) => ({
+  headerStyleInterpolator: ({
+    current,
+    layouts,
+  }: {
+    current: { progress: { interpolate: (config: object) => unknown } };
+    layouts: { screen: { width: number } };
+  }) => ({
     leftLabelStyle: {
       transform: [
         {
@@ -198,9 +198,7 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
     updateAnalysisUseCase,
     deleteAnalysisUseCase,
     analyzePdfUseCase,
-    saveApiKeyUseCase,
-    loadApiKeyUseCase,
-    deleteApiKeyUseCase,
+    modelSource,
     getLabTestDataUseCase,
     calculateStatisticsUseCase,
     resetDatabaseUseCase,
@@ -211,14 +209,9 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
     retrieveUserProfileUseCase,
     getUserAgeUseCase,
     createAnalysisUseCase,
-    isLoading,
-    apiKeyError,
     appError,
     forceReload,
-    onApiKeyDeleted,
-    onApiKeySaved,
     onManualReload,
-    checkAndLoadApiKey,
   }) => {
     const createHomeStack = React.useMemo((): (() => React.ReactElement) => {
       const HomeStackComponent = (): React.ReactElement => (
@@ -228,7 +221,11 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
             options={{
               headerTitle: "",
               headerTransparent: true,
-              headerStyle: { backgroundColor: "transparent", shadowOpacity: 0, elevation: 0 },
+              headerStyle: {
+                backgroundColor: "transparent",
+                shadowOpacity: 0,
+                elevation: 0,
+              },
             }}
           >
             {(props: StackScreenProps<HomeStackParamList, "HomeScreen">) => {
@@ -333,12 +330,7 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
             {(
               props: StackScreenProps<HomeStackParamList, "SettingsScreen">
             ) => {
-              if (
-                !saveApiKeyUseCase ||
-                !loadApiKeyUseCase ||
-                !deleteApiKeyUseCase ||
-                !resetDatabaseUseCase
-              ) {
+              if (!resetDatabaseUseCase) {
                 return (
                   <ErrorView errorMessage="Application is not properly initialized" />
                 );
@@ -382,51 +374,6 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
             }}
             component={PrivacyPolicyWebViewScreen}
           />
-          <HomeStackNavigator.Screen
-            name="MistralApiKeyTutorial"
-            options={{
-              headerTitle: "API Key Tutorial",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={MistralApiKeyTutorialScreen}
-          />
-          <HomeStackNavigator.Screen
-            name="ApiKeySettingsScreen"
-            options={{
-              headerTitle: "API Key Settings",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-          >
-            {(
-              props: StackScreenProps<
-                HomeStackParamList,
-                "ApiKeySettingsScreen"
-              >
-            ) => {
-              if (
-                !saveApiKeyUseCase ||
-                !loadApiKeyUseCase ||
-                !deleteApiKeyUseCase
-              ) {
-                return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
-                );
-              }
-              return (
-                <ApiKeySettingsScreen
-                  {...props}
-                  saveApiKeyUseCase={saveApiKeyUseCase}
-                  loadApiKeyUseCase={loadApiKeyUseCase}
-                  deleteApiKeyUseCase={deleteApiKeyUseCase}
-                  onApiKeyDeleted={onApiKeyDeleted}
-                  onApiKeySaved={onApiKeySaved}
-                  onManualReload={onManualReload}
-                />
-              );
-            }}
-          </HomeStackNavigator.Screen>
           <HomeStackNavigator.Screen
             name="DatabaseSettingsScreen"
             options={{
@@ -483,9 +430,6 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
       deleteAnalysisUseCase,
       getAnalysisByIdUseCase,
       updateAnalysisUseCase,
-      saveApiKeyUseCase,
-      loadApiKeyUseCase,
-      deleteApiKeyUseCase,
       resetDatabaseUseCase,
       getReferenceRangeUseCase,
       getPinnedMetricsUseCase,
@@ -493,8 +437,6 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
       calculateHealthMagnitudeUseCase,
       retrieveUserProfileUseCase,
       getUserAgeUseCase,
-      onApiKeyDeleted,
-      onApiKeySaved,
       onManualReload,
     ]);
 
@@ -593,28 +535,27 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
           >
             {(
               props: StackScreenProps<UploadStackParamList, "AIImportScreen">
-            ) => (
-              <AIImportScreen
-                {...props}
-                analyzePdfUseCase={analyzePdfUseCase}
-                isLoadingApiKey={isLoading}
-                apiKeyError={apiKeyError}
-                checkAndLoadApiKey={checkAndLoadApiKey}
-              />
-            )}
+            ) => {
+              if (!getReferenceRangeUseCase) {
+                return (
+                  <ErrorView errorMessage="Application is not properly initialized" />
+                );
+              }
+              return (
+                <AIImportScreen
+                  {...props}
+                  analyzePdfUseCase={analyzePdfUseCase}
+                  getReferenceRangeUseCase={getReferenceRangeUseCase}
+                  modelSource={modelSource}
+                />
+              );
+            }}
           </UploadStackNavigator.Screen>
         </UploadStackNavigator.Navigator>
       );
       UploadStackComponent.displayName = "UploadStackComponent";
       return UploadStackComponent;
-    }, [
-      analyzePdfUseCase,
-      isLoading,
-      apiKeyError,
-      checkAndLoadApiKey,
-      createAnalysisUseCase,
-      getReferenceRangeUseCase,
-    ]);
+    }, [analyzePdfUseCase, createAnalysisUseCase, getReferenceRangeUseCase]);
 
     if (appError) {
       return <ErrorView errorMessage={appError} />;

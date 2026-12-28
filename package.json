@@ -19,6 +19,7 @@
     "postinstall": "patch-package",
     "sync-version": "node scripts/sync-version.js",
     "prebuild": "npm run sync-version",
+    "model": "node scripts/fetch-model.js",
     "build:ios": "node scripts/build.js ios",
     "build:android": "node scripts/build.js android"
   },
@@ -48,6 +49,7 @@
     "expo-splash-screen": "~31.0.13",
     "expo-sqlite": "~16.0.10",
     "expo-system-ui": "~6.0.9",
+    "onnxruntime-react-native": "1.24.3",
     "react": "19.1.0",
     "react-is": "19.1.0",
     "react-native": "0.81.5",
@@ -112,6 +114,6 @@
     ]
   },
   "engines": {
-    "node": ">=22.15.0 <23"
+    "node": "22.15.0"
   }
 }

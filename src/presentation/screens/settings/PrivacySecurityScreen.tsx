@@ -51,25 +51,10 @@ export const PrivacySecurityScreen: React.FC<PrivacySecurityScreenProps> = ({
             color={colorPalette.primary.main}
             style={styles.sectionIcon}
           />
-          <Text style={styles.sectionTitle}>PDF Processing</Text>
+          <Text style={styles.sectionTitle}>Document Reading</Text>
           <Text style={styles.sectionText}>
-            When you upload PDFs for analysis, they are sent to Mistral&apos;s
-            API for processing. These PDFs are not stored on Mistral&apos;s
-            servers after processing is complete.
-          </Text>
-        </View>
-
-        <View style={styles.policySection}>
-          <Ionicons
-            name="key-outline"
-            size={24}
-            color={colorPalette.primary.main}
-            style={styles.sectionIcon}
-          />
-          <Text style={styles.sectionTitle}>API Key Security</Text>
-          <Text style={styles.sectionText}>
-            Your Mistral API key is stored securely on your device using
-            encrypted storage. It is never shared with any third parties.
+            Your PDFs and photos are read on your device and are never sent
+            anywhere. The model that reads them ships inside the app.
           </Text>
         </View>
 

@@ -27,8 +27,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const navigateToProfile = () => navigation.navigate("ProfileScreen");
   const navigateToDeviceSync = () => navigation.navigate("SyncScreen");
-  const navigateToApiKeySettings = () =>
-    navigation.navigate("ApiKeySettingsScreen");
   const navigateToDatabaseSettings = () =>
     navigation.navigate("DatabaseSettingsScreen");
   const navigateToHelpCenter = () => navigation.navigate("HelpCenterScreen");
@@ -55,11 +53,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const createConfigurationSection = (): SettingSectionProps => ({
     title: "Configuration",
     items: [
-      {
-        title: "API Key Settings",
-        icon: "key-outline",
-        onPress: navigateToApiKeySettings,
-      },
       {
         title: "Database Settings",
         icon: "server-outline",

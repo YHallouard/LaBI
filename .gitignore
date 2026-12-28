@@ -49,3 +49,6 @@ android/*
 .stryker-tmp/*
 reports/**
 coverage/*
+
+# modèle de lecture, rempli par `npm run model`
+modules/reading-model/ios/model/

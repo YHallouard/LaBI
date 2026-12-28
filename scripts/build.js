@@ -4,12 +4,12 @@
  *
  *   node scripts/build.js <ios|android> [--release] [--skip-tests]
  *
- * Outils vérifiés → dépendances du lockfile → tests → dossier natif régénéré
- * de zéro → compilation.
+ * Outils vérifiés → dépendances du lockfile → tests → modèle épinglé →
+ * dossier natif régénéré de zéro → compilation.
  * `--release` : Android produit un .aab et un .apk, signés avec ta clé si
  * ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS et
  * ANDROID_KEY_PASSWORD sont définies (sinon clé de debug) ; iOS une archive
- * (variable APPLE_TEAM_ID).
+ * (variable APPLE_TEAM_ID). Une release sans modèle est refusée.
  */
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -81,8 +81,13 @@ if (platform !== "ios" && platform !== "android") {
 }
 checkToolchain();
 
+if (release && !require("./fetch-model").isPinned()) {
+  fail("No model pinned in model.lock.json: refusing to build a release");
+}
+
 run("npm", ["ci"]);
 if (!flags.includes("--skip-tests")) run("npm", ["test", "--", "--ci"]);
+run("node", ["scripts/fetch-model.js"]);
 run("npx", ["expo", "prebuild", "--clean", "--no-install", "-p", platform]);
 
 if (platform === "android") {

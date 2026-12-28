@@ -20,6 +20,9 @@ HOMEBREW_NO_AUTO_UPDATE=1 brew install cocoapods
 
 npm ci
 npm test -- --ci
+node scripts/fetch-model.js
+[ -f modules/reading-model/ios/model/model.onnx ] ||
+  echo "warning: aucun modèle dans cette app, l'import par IA sera indisponible"
 # --clean efface ios/ (ci_scripts compris, réécrit par le plugin).
 npx expo prebuild --clean --no-install -p ios
 # Les phases de build Xcode n'héritent pas de ce PATH.

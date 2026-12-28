@@ -35,11 +35,11 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
 
         <ChoiceCard
           title="Import par IA"
-          subtitle="Importez un PDF, l'IA Mistral extrait automatiquement toutes les valeurs."
+          subtitle="Importez un PDF ou une photo, lus directement sur votre téléphone."
           iconName="sparkles"
           iconColor={colorPalette.primary.main}
           badge="Recommandé"
-          hint="~30 sec"
+          hint="Sur l'appareil"
           onPress={() => navigation.navigate("AIImportScreen")}
         />
 
