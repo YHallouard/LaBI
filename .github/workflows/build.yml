@@ -7,6 +7,7 @@ on:
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
 
+# Android seulement : iOS se compile sur Xcode Cloud (scripts/xcode-cloud.sh).
 jobs:
   android:
     runs-on: ubuntu-24.04
@@ -25,18 +26,3 @@ jobs:
         with:
           name: hemea-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
-
-  ios:
-    runs-on: macos-15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-      - run: node scripts/build.js ios --skip-tests
