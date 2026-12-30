@@ -114,13 +114,14 @@ const withXcodeCloudHook = (config) =>
     },
   ]);
 
-// Play Store exige un numéro croissant : 1.5.0 devient 10500.
+// Même version et même numéro de build des deux côtés, tirés de la version que
+// release-please écrit dans app.json. Play Store exige un numéro croissant :
+// 1.5.0 devient 10500. Xcode Cloud remplace le numéro de build iOS par le sien.
 const withVersionCode = (config) => {
   const [major, minor, patch] = config.version.split(".").map(Number);
-  config.android = {
-    ...config.android,
-    versionCode: major * 10000 + minor * 100 + patch,
-  };
+  const code = major * 10000 + minor * 100 + patch;
+  config.android = { ...config.android, versionCode: code };
+  config.ios = { ...config.ios, buildNumber: String(code) };
   return config;
 };
 
