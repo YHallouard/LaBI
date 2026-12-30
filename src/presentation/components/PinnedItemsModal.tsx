@@ -150,7 +150,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
             intensity={40}
             tint="dark"
             style={styles.backdrop}
-            experimentalBlurMethod="dimezisBlurView"
+            blurMethod="dimezisBlurView"
           />
         ) : (
           <View
@@ -212,7 +212,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
 
 const styles = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   safeArea: {
     flex: 1,

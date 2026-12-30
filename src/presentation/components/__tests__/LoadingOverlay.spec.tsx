@@ -137,11 +137,11 @@ describe('LoadingOverlay', () => {
       expect(animatedCircle).toBeTruthy();
       
       // Check that circle has the expected properties
-      expect(animatedCircle.props.cx).toBe(90);
-      expect(animatedCircle.props.cy).toBe(90);
-      expect(animatedCircle.props.r).toBe(88);
-      expect(animatedCircle.props.strokeWidth).toBe(4);
-      expect(animatedCircle.props.fill).toBe('none');
+      expect(animatedCircle?.props.cx).toBe(90);
+      expect(animatedCircle?.props.cy).toBe(90);
+      expect(animatedCircle?.props.r).toBe(88);
+      expect(animatedCircle?.props.strokeWidth).toBe(4);
+      expect(animatedCircle?.props.fill).toBe('none');
     });
 
     test('should render linear gradient with correct colors', () => {
@@ -312,7 +312,7 @@ describe('LoadingOverlay', () => {
       
       // The circumference should be 2 * PI * 88 = 552.92...
       const expectedCircumference = 2 * Math.PI * 88;
-      expect(animatedCircle.props.strokeDasharray).toBe(expectedCircumference.toString());
+      expect(animatedCircle?.props.strokeDasharray).toBe(expectedCircumference.toString());
     });
 
     test('should render SVG with correct transform for rotation', () => {
@@ -323,7 +323,7 @@ describe('LoadingOverlay', () => {
       const animatedCircle = circles.find(circle => circle.props.transform);
       expect(animatedCircle).toBeTruthy();
       
-      expect(animatedCircle.props.transform).toBe('rotate(-90, 90, 90)');
+      expect(animatedCircle?.props.transform).toBe('rotate(-90, 90, 90)');
     });
 
     test('should render SVG with round line caps', () => {
@@ -334,7 +334,7 @@ describe('LoadingOverlay', () => {
       const animatedCircle = circles.find(circle => circle.props.strokeLinecap);
       expect(animatedCircle).toBeTruthy();
       
-      expect(animatedCircle.props.strokeLinecap).toBe('round');
+      expect(animatedCircle?.props.strokeLinecap).toBe('round');
     });
   });
 

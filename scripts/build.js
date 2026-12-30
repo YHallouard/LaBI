@@ -99,7 +99,7 @@ if (platform === "android") {
   const ios = path.join(root, "ios");
   run("bundle", ["install"]);
   run("bundle", ["exec", "pod", "install", "--project-directory=ios"]);
-  const common = ["-workspace", "Hma.xcworkspace", "-scheme", "Hma"];
+  const common = ["-workspace", "Hemea.xcworkspace", "-scheme", "Hemea"];
   run(
     "xcodebuild",
     release
@@ -110,7 +110,7 @@ if (platform === "android") {
           "-destination",
           "generic/platform=iOS",
           "-archivePath",
-          "build/Hma.xcarchive",
+          "build/Hemea.xcarchive",
           "-allowProvisioningUpdates",
           `DEVELOPMENT_TEAM=${process.env.APPLE_TEAM_ID}`,
           "archive",

@@ -130,11 +130,6 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   bottomSpacer: {
-    height: 90,
-    ...Platform.select({
-      android: {
-        height: 120,
-      },
-    }),
+    height: Platform.OS === "android" ? 120 : 90,
   },
 });

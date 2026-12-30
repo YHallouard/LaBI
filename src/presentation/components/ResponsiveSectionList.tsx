@@ -60,10 +60,7 @@ type ResponsiveSectionListProps<T> = {
     | "never"
     | "always";
   bottomInset?: number;
-  ListHeaderComponent?:
-    | React.ComponentType<unknown>
-    | React.ReactElement
-    | null;
+  ListHeaderComponent?: React.ComponentType<unknown> | React.ReactElement;
 };
 
 export function ResponsiveSectionList<T>({

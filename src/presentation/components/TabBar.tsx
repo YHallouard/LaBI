@@ -224,17 +224,12 @@ const styles = StyleSheet.create({
   tabWrapper: {
     alignItems: "center",
     position: "absolute",
-    bottom: 0,
+    bottom: Platform.OS === "android" ? 15 : 0,
     left: 0,
     right: 0,
     paddingHorizontal: 20,
     paddingTop: 10,
     backgroundColor: "transparent",
-    ...Platform.select({
-      android: {
-        bottom: 15,
-      },
-    }),
   },
   tabBarRow: {
     alignSelf: "stretch",

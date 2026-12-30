@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import {
   TextInput,
+  type TextInputInstance,
   TouchableOpacity,
   StyleSheet,
   StyleProp,
@@ -32,7 +33,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   style,
 }) => {
   const { t } = useLanguage();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const focused = useSharedValue(0);
   const clearOpacity = useSharedValue(0);
 

@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TextInput,
+  type TextInputInstance,
   TouchableOpacity,
   Modal,
   ActivityIndicator,
@@ -54,7 +55,7 @@ const DecimalInput = ({
   onChangeText: (text: string) => void;
   style?: StyleProp<ViewStyle>;
 }) => {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const handleTextChange = (text: string) => {
     const normalizedText = text.replace(",", ".");

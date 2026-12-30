@@ -3,6 +3,10 @@
 // Setup React Native Gesture Handler for testing
 require('react-native-gesture-handler/jestSetup');
 
+jest.mock('react-native-worklets', () =>
+  require('react-native-worklets/lib/module/mock')
+);
+
 // Mock react-native-reanimated
 jest.mock('react-native-reanimated', () => {
   const Reanimated = require('react-native-reanimated/mock');

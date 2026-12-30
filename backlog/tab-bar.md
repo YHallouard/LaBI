@@ -46,14 +46,10 @@ useTabBarAccessory(content); // { kind: "actions" | "segments", ... } mémoïsé
 
 1. **Bandeau déclaratif, barre maison** (codé). Détail et graphiques migrés ; `TabBarActionButton`,
    `TimeRangeFAB` et `TimeRangeSegmentedPill` supprimés. À valider sur un téléphone Android et un iPhone.
-2. **Montée d'Expo**, dans sa propre PR. La barre native de React Navigation demande
-   `react-native-screens` ≥ 4.30 selon sa documentation, et les versions ≥ 4.25 demandent React Native
-   ≥ 0.82. Le projet est en 4.16 et 0.81 (Expo 54). Les versions 4.19 à 4.24 ont déjà le bandeau, mais
-   hors de ce qu'Expo 54 prévoit, avec une ancienne version de l'API : à éviter.
-3. **Barre du système sur iOS 26** : `createNativeBottomTabNavigator` (`@react-navigation/bottom-tabs`
-   7.24 ou plus, sous-module `unstable` ; absent de la 7.3.10 installée), avec `bottomAccessory` lu depuis
-   le même contenu, et `tabBarMinimizeBehavior: "onScrollDown"`. Retirer
-   `UIDesignRequiresCompatibility` et traiter `liquid-glass.md`, sinon rien de tout cela n'apparaît.
+2. **Montée d'Expo** (faite) : Expo 58, React Native 0.88, `react-native-screens` 4.31, `@react-navigation/bottom-tabs`
+   7.24. À valider sur appareil. Xcode 26.4 au minimum ; le projet iOS généré s'appelle maintenant `Hemea`.
+3. **Barre du système sur iOS 26** : `createNativeBottomTabNavigator` (`@react-navigation/bottom-tabs/unstable`), avec `bottomAccessory` lu depuis
+   le même contenu, et `tabBarMinimizeBehavior: "onScrollDown"`.
 4. **Barre maison au même niveau** : réduction au défilement, clavier, retour haptique (`expo-haptics`).
 
 ## À surveiller à l'étape 3

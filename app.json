@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -25,7 +24,6 @@
       }
     },
     "android": {
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2C7BE5"
@@ -74,6 +72,9 @@
           "ios": {
             "useFrameworks": "static",
             "deploymentTarget": "18.0"
+          },
+          "android": {
+            "enableMinifyInReleaseBuilds": false
           }
         }
       ],

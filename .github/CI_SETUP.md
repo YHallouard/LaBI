@@ -84,7 +84,7 @@ Une fois l'app publiée : `gh variable set PLAY_RELEASE_STATUS --env release --b
 ## 6. Xcode Cloud
 
 - App Store Connect → l'app → *Xcode Cloud* : ajouter le workflow de PR (*Build* iOS, schéma
-  `Hma`, Xcode 26.x) et, sur `Default`, *Archive* avec distribution TestFlight.
+  `Hemea`, Xcode 26.4 ou plus récent) et, sur `Default`, *Archive* avec distribution TestFlight.
 - **Aucun secret** dans les variables d'environnement du workflow de PR.
 - GitHub → *Settings → Applications → Installed GitHub Apps* (compte) : l'app Xcode Cloud
   limitée au dépôt `LaBI`.
