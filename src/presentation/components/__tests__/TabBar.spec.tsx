@@ -4,7 +4,11 @@ import { NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { View } from "react-native";
 import { TabBar, TabLayout } from "../TabBar";
-import { TabBarProvider, useTabBar } from "../../contexts/TabBarContext";
+import {
+  TabBarAccessoryContent,
+  TabBarProvider,
+  useTabBarControls,
+} from "../../contexts/TabBarContext";
 
 // Mock react-native-reanimated
 jest.mock("react-native-reanimated", () => {
@@ -38,14 +42,27 @@ jest.mock("../../../config/themes", () => ({
     primary: {
       main: "#007AFF",
     },
+    feedback: {
+      error: "#E5363F",
+    },
   },
   generateAlpha: jest.fn((color, alpha) => color),
   glass: {
     radii: { sm: 12, md: 18, lg: 24, pill: 999 },
     blur: { thin: 30, regular: 50, thick: 80, chrome: 100 },
-    overlay: { light: "rgba(255,255,255,0.45)", dark: "rgba(0,0,0,0.25)", solid: "rgba(255,255,255,0.75)" },
+    overlay: {
+      light: "rgba(255,255,255,0.45)",
+      dark: "rgba(0,0,0,0.25)",
+      solid: "rgba(255,255,255,0.75)",
+    },
     border: "rgba(255,255,255,0.35)",
-    shadow: { color: "#000", offset: { width: 0, height: 4 }, opacity: 0.08, radius: 16, elevation: 4 },
+    shadow: {
+      color: "#000",
+      offset: { width: 0, height: 4 },
+      opacity: 0.08,
+      radius: 16,
+      elevation: 4,
+    },
   },
 }));
 
@@ -56,25 +73,11 @@ const MockUploadStack = (): React.ReactElement => (
 );
 const MockChartStack = (): React.ReactElement => <View testID="chart-stack" />;
 
-// Test component to access TabBar context
-const TestTabBarConsumer = ({
-  onContext,
-}: {
-  onContext: (context: any) => void;
-}) => {
-  const context = useTabBar();
-  React.useEffect(() => {
-    onContext(context);
-  }, [context, onContext]);
-  return null;
-};
-
 interface RenderTabBarProps {
   homeStack?: () => React.ReactElement;
   uploadStack?: () => React.ReactElement;
   chartStack?: () => React.ReactElement;
-  leftButtons?: React.ReactElement[];
-  rightButtons?: React.ReactElement[];
+  children?: React.ReactNode;
   state?: any;
   descriptors?: any;
   navigation?: any;
@@ -143,8 +146,6 @@ const renderTabBarWithProviders = (props: RenderTabBarProps = {}) => {
     uploadStack: MockUploadStack,
     chartStack: MockChartStack,
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
-    leftButtons: props.leftButtons || [],
-    rightButtons: props.rightButtons || [],
   };
 
   return render(
@@ -152,6 +153,7 @@ const renderTabBarWithProviders = (props: RenderTabBarProps = {}) => {
       <NavigationContainer>
         <TabBarProvider>
           <TabBar {...defaultProps} />
+          {props.children}
         </TabBarProvider>
       </NavigationContainer>
     </SafeAreaProvider>
@@ -336,51 +338,96 @@ describe("TabBar Component", () => {
     });
   });
 
-  describe("Side Buttons", () => {
-    test("should render left side buttons when provided", () => {
-      const leftButtons = [
-        <View key="left1" testID="left-button-1" />,
-        <View key="left2" testID="left-button-2" />,
-      ];
+  describe("Accessory", () => {
+    const renderWithAccessory = (content: TabBarAccessoryContent) => {
+      const Declare = () => {
+        const { setAccessory } = useTabBarControls();
+        React.useEffect(() => setAccessory("test", content), [setAccessory]);
+        return null;
+      };
+      return renderTabBarWithProviders({ children: <Declare /> });
+    };
 
-      const { getByTestId } = renderTabBarWithProviders({
-        leftButtons,
-      });
-
-      expect(getByTestId("left-button-1")).toBeTruthy();
-      expect(getByTestId("left-button-2")).toBeTruthy();
-    });
-
-    test("should render right side buttons when provided", () => {
-      const rightButtons = [
-        <View key="right1" testID="right-button-1" />,
-        <View key="right2" testID="right-button-2" />,
-      ];
-
-      const { getByTestId } = renderTabBarWithProviders({
-        rightButtons,
-      });
-
-      expect(getByTestId("right-button-1")).toBeTruthy();
-      expect(getByTestId("right-button-2")).toBeTruthy();
-    });
-
-    test("should not render side buttons when not provided", () => {
+    test("should show nothing above the tabs by default", () => {
       const { queryByTestId } = renderTabBarWithProviders();
-
-      // Should not have any side button containers
-      expect(queryByTestId("left-button-1")).toBeNull();
-      expect(queryByTestId("right-button-1")).toBeNull();
+      expect(queryByTestId("tab-bar-accessory")).toBeNull();
     });
 
-    test("should handle empty side button arrays", () => {
-      const { getByTestId } = renderTabBarWithProviders({
-        leftButtons: [],
-        rightButtons: [],
+    test("should show the actions declared by the screen", () => {
+      const onDelete = jest.fn();
+      const { getByTestId, getByText } = renderWithAccessory({
+        kind: "actions",
+        actions: [
+          {
+            key: "delete",
+            label: "Supprimer",
+            icon: "trash",
+            onPress: onDelete,
+          },
+          {
+            key: "edit",
+            label: "Modifier",
+            icon: "create",
+            onPress: jest.fn(),
+          },
+        ],
       });
 
-      // Component should still render without errors
-      expect(getByTestId("home-tab-button")).toBeTruthy();
+      fireEvent.press(getByTestId("tab-bar-action-delete"));
+
+      expect(getByText("Modifier")).toBeTruthy();
+      expect(onDelete).toHaveBeenCalledTimes(1);
+    });
+
+    test("should not run an action that is loading", () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderWithAccessory({
+        kind: "actions",
+        actions: [
+          {
+            key: "delete",
+            label: "Supprimer",
+            icon: "trash",
+            onPress,
+            loading: true,
+          },
+        ],
+      });
+
+      const button = getByTestId("tab-bar-action-delete");
+      fireEvent.press(button);
+
+      expect(onPress).not.toHaveBeenCalled();
+      expect(button.props.accessibilityState).toMatchObject({
+        disabled: true,
+        busy: true,
+      });
+    });
+
+    test("should announce the selected segment and switch to another", () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderWithAccessory({
+        kind: "segments",
+        segments: [
+          { key: "1y", label: "1y", selected: true, onPress: jest.fn() },
+          {
+            key: "3y",
+            label: "3y",
+            accessibilityLabel: "3 ans",
+            selected: false,
+            onPress,
+          },
+        ],
+      });
+
+      const other = getByTestId("tab-bar-segment-3y");
+      fireEvent.press(other);
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(other.props.accessibilityLabel).toBe("3 ans");
+      expect(
+        getByTestId("tab-bar-segment-1y").props.accessibilityState
+      ).toMatchObject({ selected: true });
     });
   });
 
@@ -443,35 +490,6 @@ describe("TabBar Component", () => {
       // Verify the component renders without errors
       expect(root).toBeTruthy();
     });
-
-    test("should integrate with TabBar context for side buttons", () => {
-      let contextValue: any;
-
-      const { root } = render(
-        <SafeAreaProvider>
-          <NavigationContainer>
-            <TabBarProvider>
-              <TestTabBarConsumer
-                onContext={(context) => {
-                  contextValue = context;
-                }}
-              />
-              <TabLayout
-                homeStack={MockHomeStack}
-                uploadStack={MockUploadStack}
-                chartStack={MockChartStack}
-              />
-            </TabBarProvider>
-          </NavigationContainer>
-        </SafeAreaProvider>
-      );
-
-      expect(contextValue).toBeDefined();
-      expect(contextValue.leftButtons).toEqual([]);
-      expect(contextValue.rightButtons).toEqual([]);
-      expect(contextValue.isVisible).toBe(true);
-      expect(root).toBeTruthy();
-    });
   });
 
   describe("Component Integration", () => {
@@ -486,26 +504,6 @@ describe("TabBar Component", () => {
           />
         )
       ).toBe(true);
-    });
-
-    test("should accept props correctly", () => {
-      const TestComponent = ({
-        leftButtons,
-        rightButtons,
-      }: {
-        leftButtons: React.ReactElement[];
-        rightButtons: React.ReactElement[];
-      }) => (
-        <TabBar
-          state={{} as any}
-          descriptors={{} as any}
-          navigation={{} as any}
-          insets={{ top: 0, right: 0, bottom: 0, left: 0 }}
-          leftButtons={leftButtons}
-          rightButtons={rightButtons}
-        />
-      );
-      expect(TestComponent).toBeDefined();
     });
   });
 
@@ -543,16 +541,6 @@ describe("TabBar Component", () => {
   });
 
   describe("Edge Cases", () => {
-    test("should handle undefined side buttons gracefully", () => {
-      const { getByTestId } = renderTabBarWithProviders({
-        leftButtons: undefined as any,
-        rightButtons: undefined as any,
-      });
-
-      // Component should still render without errors
-      expect(getByTestId("home-tab-button")).toBeTruthy();
-    });
-
     test("should handle empty route arrays gracefully", () => {
       const mockState = {
         key: "tab-navigator",

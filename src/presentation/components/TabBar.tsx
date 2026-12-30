@@ -8,33 +8,23 @@ import {
 import { RootTabParamList } from "../../types/navigation";
 import { colorPalette, glass } from "../../config/themes";
 import { TabBarButton } from "./TabBarButton";
-import { useState, useEffect, JSX } from "react";
+import { useState, useEffect } from "react";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useTabBar } from "../contexts/TabBarContext";
+import { useTabBarState } from "../contexts/TabBarContext";
+import { TabBarAccessory } from "./TabBarAccessory";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface } from "./glass/GlassSurface";
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
-type Props = BottomTabBarProps & {
-  leftButtons?: JSX.Element[];
-  rightButtons?: JSX.Element[];
-};
-
-function TabBar({
-  state,
-  descriptors,
-  navigation,
-  leftButtons = [],
-  rightButtons = [],
-}: Props) {
+function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { buildHref } = useLinkBuilder();
   const insets = useSafeAreaInsets();
-  const { animatedPosition } = useTabBar();
+  const { accessory, isVisible, animatedPosition } = useTabBarState();
 
   const [dimensions, setDimensions] = useState({ height: 20, width: 100 });
 
@@ -77,116 +67,110 @@ function TabBar({
 
   return (
     <Animated.View
+      pointerEvents="box-none"
       style={[
         styles.tabWrapper,
         { paddingBottom: insets.bottom || 10 },
         animatedTabBarStyle,
       ]}
     >
-      <View style={styles.sideContainer}>
-        {leftButtons.map((button, index) => (
-          <View key={index} style={styles.sideButton}>
-            {button}
-          </View>
-        ))}
-      </View>
+      {isVisible && accessory && (
+        <TabBarAccessory key={accessory.owner} content={accessory.content} />
+      )}
 
-      <View style={styles.tabBarShadowContainer}>
-        <View style={[styles.glassContainer, { gap: 8 }]}>
-          <GlassSurface
-            intensity={glass.blur.thick}
-            tint="systemChromeMaterial"
-            radius={glass.radii.pill}
-            overlayColor={glass.overlay.light}
-            style={styles.tabBar}
-          >
-            <View onLayout={onTabBarLayout} style={styles.tabBarInner}>
-              <Animated.View
-                style={[
-                  styles.currentTabIndicator,
-                  { height: dimensions.height - 12, width: buttonWidth - 18 },
-                  animatedTabStyle,
-                ]}
-              />
-              {state.routes.map((route, index) => {
-                const { options } = descriptors[route.key];
-                const label =
-                  options.tabBarLabel !== undefined
-                    ? options.tabBarLabel
-                    : options.title !== undefined
-                    ? options.title
-                    : route.name;
+      <View pointerEvents="box-none" style={styles.tabBarRow}>
+        <View style={styles.tabBarShadowContainer}>
+          <View style={[styles.glassContainer, { gap: 8 }]}>
+            <GlassSurface
+              intensity={glass.blur.thick}
+              tint="systemChromeMaterial"
+              radius={glass.radii.pill}
+              overlayColor={glass.overlay.light}
+              style={styles.tabBar}
+            >
+              <View onLayout={onTabBarLayout} style={styles.tabBarInner}>
+                <Animated.View
+                  style={[
+                    styles.currentTabIndicator,
+                    { height: dimensions.height - 12, width: buttonWidth - 18 },
+                    animatedTabStyle,
+                  ]}
+                />
+                {state.routes.map((route, index) => {
+                  const { options } = descriptors[route.key];
+                  const label =
+                    options.tabBarLabel !== undefined
+                      ? options.tabBarLabel
+                      : options.title !== undefined
+                      ? options.title
+                      : route.name;
 
-                const isFocused = state.index === index;
+                  const isFocused = state.index === index;
 
-                const onPress = () => {
-                  const event = navigation.emit({
-                    type: "tabPress",
-                    target: route.key,
-                    canPreventDefault: true,
-                  });
+                  const onPress = () => {
+                    const event = navigation.emit({
+                      type: "tabPress",
+                      target: route.key,
+                      canPreventDefault: true,
+                    });
 
-                  if (!isFocused && !event.defaultPrevented) {
-                    navigation.navigate(route.name, route.params);
-                  }
-                };
-
-                const onLongPress = () => {
-                  navigation.emit({
-                    type: "tabLongPress",
-                    target: route.key,
-                  });
-                };
-
-                let labelString: string;
-                if (typeof label === "function") {
-                  const labelResult = label({
-                    focused: isFocused,
-                    color: isFocused
-                      ? colorPalette.neutral.white
-                      : colorPalette.primary.main,
-                    position: "below-icon",
-                    children: route.name,
-                  });
-                  labelString =
-                    typeof labelResult === "string" ? labelResult : route.name;
-                } else {
-                  labelString = typeof label === "string" ? label : route.name;
-                }
-
-                return (
-                  <TabBarButton
-                    key={route.name}
-                    href={buildHref(route.name, route.params)}
-                    accessibilityState={
-                      isFocused ? { selected: true } : undefined
+                    if (!isFocused && !event.defaultPrevented) {
+                      navigation.navigate(route.name, route.params);
                     }
-                    accessibilityLabel={options.tabBarAccessibilityLabel}
-                    testID={options.tabBarButtonTestID}
-                    onPress={onPress}
-                    onLongPress={onLongPress}
-                    isFocused={isFocused}
-                    routeName={route.name}
-                    color={
-                      isFocused
+                  };
+
+                  const onLongPress = () => {
+                    navigation.emit({
+                      type: "tabLongPress",
+                      target: route.key,
+                    });
+                  };
+
+                  let labelString: string;
+                  if (typeof label === "function") {
+                    const labelResult = label({
+                      focused: isFocused,
+                      color: isFocused
                         ? colorPalette.neutral.white
-                        : colorPalette.primary.main
-                    }
-                    label={labelString}
-                  />
-                );
-              })}
-            </View>
-          </GlassSurface>
-        </View>
-      </View>
+                        : colorPalette.primary.main,
+                      position: "below-icon",
+                      children: route.name,
+                    });
+                    labelString =
+                      typeof labelResult === "string"
+                        ? labelResult
+                        : route.name;
+                  } else {
+                    labelString =
+                      typeof label === "string" ? label : route.name;
+                  }
 
-      <View style={styles.sideContainer}>
-        {rightButtons.map((button, index) => (
-          <View key={index} style={styles.sideButton}>
-            {button}
+                  return (
+                    <TabBarButton
+                      key={route.name}
+                      href={buildHref(route.name, route.params)}
+                      accessibilityState={
+                        isFocused ? { selected: true } : undefined
+                      }
+                      accessibilityLabel={options.tabBarAccessibilityLabel}
+                      testID={options.tabBarButtonTestID}
+                      onPress={onPress}
+                      onLongPress={onLongPress}
+                      isFocused={isFocused}
+                      routeName={route.name}
+                      color={
+                        isFocused
+                          ? colorPalette.neutral.white
+                          : colorPalette.primary.main
+                      }
+                      label={labelString}
+                    />
+                  );
+                })}
+              </View>
+            </GlassSurface>
           </View>
-        ))}
+        </View>
       </View>
     </Animated.View>
   );
@@ -206,24 +190,13 @@ export const TabLayout: React.FC<TabBarProps> = ({
   uploadStack,
   chartStack,
 }) => {
-  const { leftButtons: contextLeftButtons, rightButtons: contextRightButtons } =
-    useTabBar();
-
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
       }}
       sceneContainerStyle={{ backgroundColor: "transparent" }}
-      tabBar={(props) => {
-        return (
-          <TabBar
-            {...props}
-            leftButtons={contextLeftButtons}
-            rightButtons={contextRightButtons}
-          />
-        );
-      }}
+      tabBar={(props) => <TabBar {...props} />}
     >
       <Tab.Screen name="Home" component={homeStack} />
       <Tab.Screen name="Upload" component={uploadStack} />
@@ -234,8 +207,6 @@ export const TabLayout: React.FC<TabBarProps> = ({
 
 const styles = StyleSheet.create({
   tabWrapper: {
-    flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
     position: "absolute",
     bottom: 0,
@@ -250,11 +221,21 @@ const styles = StyleSheet.create({
       },
     }),
   },
+  tabBarRow: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    justifyContent: "center",
+    paddingHorizontal: 60,
+  },
   tabBarShadowContainer: {
     flex: 1,
     maxWidth: 800,
     borderRadius: glass.radii.pill,
-    backgroundColor: "transparent",
+    // Android ne dessine l'ombre que sous un fond opaque.
+    backgroundColor: Platform.select({
+      android: colorPalette.neutral.white,
+      default: "transparent",
+    }),
     shadowColor: colorPalette.neutral.dark,
     shadowOffset: {
       width: 0,
@@ -262,10 +243,9 @@ const styles = StyleSheet.create({
     },
     shadowRadius: 20,
     shadowOpacity: 0.2,
-    elevation: 20,
+    elevation: 8,
   },
   glassContainer: {
-    flex: 1,
     borderRadius: glass.radii.pill,
   },
   tabBar: {
@@ -276,24 +256,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingVertical: 10,
-  },
-  sideContainer: {
-    width: 60,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 5,
-  },
-  sideButton: {
-    marginHorizontal: 5,
-    borderRadius: 28,
-    shadowColor: colorPalette.neutral.dark,
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    shadowRadius: 20,
-    shadowOpacity: 0.2,
-    elevation: 20,
   },
   currentTabIndicator: {
     position: "absolute",

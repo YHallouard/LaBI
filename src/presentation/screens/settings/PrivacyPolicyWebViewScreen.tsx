@@ -11,7 +11,7 @@ import {
 } from "react-navigation-header-buttons";
 import { Ionicons } from "@expo/vector-icons";
 import { colorPalette } from "../../../config/themes";
-import { useTabBar } from "../../contexts/TabBarContext";
+import { useTabBarControls } from "../../contexts/TabBarContext";
 
 const PRIVACY_POLICY_URL =
   "https://yhallouard.github.io/LaBI/privacy-policy.html";
@@ -35,7 +35,7 @@ export const PrivacyPolicyWebViewScreen: React.FC<
 > = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(true);
   const webViewRef = useRef<WebView>(null);
-  const { hideTabBar, showTabBar } = useTabBar();
+  const { hideTabBar, showTabBar } = useTabBarControls();
 
   useEffect(() => {
     hideTabBar();

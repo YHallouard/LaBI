@@ -55,13 +55,21 @@ import {
   glass,
   generateAlpha,
 } from "../../../config/themes";
-import { useTimeRange } from "../../contexts/TimeRangeContext";
+import { TimeRangeOption, useTimeRange } from "../../contexts/TimeRangeContext";
 import {
-  TimeRangeOption,
-  TimeRangeSegmentedPill,
-} from "../../components/TimeRangeSegmentedPill";
+  TabBarAccessoryContent,
+  useTabBarAccessory,
+} from "../../contexts/TabBarContext";
+import { useAccessoryBottomInset } from "../../components/TabBarAccessory";
 import { SearchBar } from "../../components/SearchBar";
 import { GlassCard } from "../../components/glass";
+
+const TIME_RANGES: { value: TimeRangeOption; accessibilityLabel: string }[] = [
+  { value: "1y", accessibilityLabel: "1 an" },
+  { value: "3y", accessibilityLabel: "3 ans" },
+  { value: "5y", accessibilityLabel: "5 ans" },
+  { value: "Max", accessibilityLabel: "Toute la période" },
+];
 
 type ChartScreenProps = {
   getAnalysesUseCase: GetAnalysesUseCase;
@@ -736,6 +744,26 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
     []
   );
 
+  const hasCharts = !loading && !error && analyses.length >= 2;
+  const accessory = useMemo<TabBarAccessoryContent | null>(
+    () =>
+      hasCharts
+        ? {
+            kind: "segments",
+            segments: TIME_RANGES.map(({ value, accessibilityLabel }) => ({
+              key: value,
+              label: value,
+              accessibilityLabel,
+              selected: value === selectedTimeRange,
+              onPress: () => setSelectedTimeRange(value),
+            })),
+          }
+        : null,
+    [hasCharts, selectedTimeRange, setSelectedTimeRange]
+  );
+  useTabBarAccessory(accessory);
+  const bottomInset = useAccessoryBottomInset();
+
   if (loading && !refreshing) {
     return renderLoadingScreen();
   }
@@ -759,10 +787,6 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
         >
           <View style={{ paddingTop: headerHeight, paddingHorizontal: 10 }}>
             <View style={{ paddingTop: 12 }}>
-              <TimeRangeSegmentedPill
-                selectedTimeRange={selectedTimeRange}
-                onSelectTimeRange={setSelectedTimeRange}
-              />
               <SearchBar
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -770,7 +794,9 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
               />
             </View>
           </View>
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: bottomInset }}
+          >
             {searchQuery.length > 0 ? (
               <NoSearchResultsEmptyState searchQuery={searchQuery} />
             ) : (
@@ -794,6 +820,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
             styles.chartsContainer,
             { paddingTop: headerHeight },
           ]}
+          bottomInset={bottomInset}
           maxColumns={2}
           thresholds={{ twoColumns: 1000 }}
           contentInsetAdjustmentBehavior="never"
@@ -801,10 +828,6 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
           stickySectionHeadersEnabled={true}
           ListHeaderComponent={
             <View style={{ paddingTop: 12 }}>
-              <TimeRangeSegmentedPill
-                selectedTimeRange={selectedTimeRange}
-                onSelectTimeRange={setSelectedTimeRange}
-              />
               <SearchBar
                 value={searchQuery}
                 onChangeText={setSearchQuery}

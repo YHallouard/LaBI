@@ -8,7 +8,6 @@ import {
   Alert,
 } from "react-native";
 import { StackScreenProps } from "@react-navigation/stack";
-import { useFocusEffect } from "@react-navigation/native";
 import { HomeStackParamList } from "../../../types/navigation";
 import {
   BiologicalAnalysis,
@@ -23,8 +22,11 @@ import {
 } from "../../../config/LabConfig";
 import { GetReferenceRangeUseCase } from "../../../domain/usecases/GetReferenceRangeUseCase";
 import { ScreenLayout, ResponsiveSectionList } from "../../components";
-import { TabBarActionButton } from "../../components/TabBarActionButton";
-import { useTabBar } from "../../contexts/TabBarContext";
+import { useAccessoryBottomInset } from "../../components/TabBarAccessory";
+import {
+  TabBarAccessoryContent,
+  useTabBarAccessory,
+} from "../../contexts/TabBarContext";
 import { AnalysisEditModal } from "../../components/AnalysisEditModal";
 import { colorPalette, generateAlpha } from "../../../config/themes";
 
@@ -52,8 +54,6 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [editModalVisible, setEditModalVisible] = useState<boolean>(false);
-
-  const { setLeftButtons, setRightButtons, clearButtons } = useTabBar();
 
   const loadAnalysis = useCallback(async () => {
     try {
@@ -109,54 +109,36 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
     []
   );
 
-  const deleteButton = useMemo(
-    () => (
-      <TabBarActionButton
-        key="delete"
-        iconName="trash-outline"
-        onPress={deleteAnalysis}
-        loading={deleting}
-        backgroundColor={colorPalette.neutral.white}
-        iconColor={colorPalette.primary.main}
-      />
-    ),
-    [deleteAnalysis, deleting]
+  const isReady = analysis !== null && !loading && !error;
+  const accessory = useMemo<TabBarAccessoryContent | null>(
+    () =>
+      isReady
+        ? {
+            kind: "actions",
+            actions: [
+              {
+                key: "delete",
+                label: "Supprimer",
+                icon: "trash-outline",
+                role: "destructive",
+                onPress: deleteAnalysis,
+                loading: deleting,
+              },
+              {
+                key: "edit",
+                label: "Modifier",
+                icon: "create-outline",
+                role: "primary",
+                onPress: openEditModal,
+                disabled: deleting,
+              },
+            ],
+          }
+        : null,
+    [isReady, deleteAnalysis, deleting, openEditModal]
   );
-
-  const editButton = useMemo(
-    () => (
-      <TabBarActionButton
-        key="edit"
-        iconName="create-outline"
-        onPress={openEditModal}
-        backgroundColor={colorPalette.primary.main}
-        disabled={deleting}
-      />
-    ),
-    [openEditModal, deleting]
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      if (analysis && !loading && !error) {
-        setLeftButtons([deleteButton]);
-        setRightButtons([editButton]);
-      }
-
-      return () => {
-        clearButtons();
-      };
-    }, [
-      analysis,
-      loading,
-      error,
-      deleteButton,
-      editButton,
-      setLeftButtons,
-      setRightButtons,
-      clearButtons,
-    ])
-  );
+  useTabBarAccessory(accessory);
+  const bottomInset = useAccessoryBottomInset();
 
   useEffect(() => {
     async function initializeAndLoad() {
@@ -262,7 +244,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
   );
    
   const keyExtractor = useCallback(
-    (labKey: string, index: number) => labKey,
+    (labKey: string) => labKey,
     []
   );
 
@@ -301,6 +283,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
           renderItem={renderLabValueItem}
           keyExtractor={keyExtractor}
           contentContainerStyle={styles.scrollViewContent}
+          bottomInset={bottomInset}
           maxColumns={3}
           thresholds={{ twoColumns: 1000, threeColumns: 1400 }}
           showsVerticalScrollIndicator={true}

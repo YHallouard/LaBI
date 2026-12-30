@@ -59,6 +59,7 @@ type ResponsiveSectionListProps<T> = {
     | "scrollableAxes"
     | "never"
     | "always";
+  bottomInset?: number;
   ListHeaderComponent?:
     | React.ComponentType<unknown>
     | React.ReactElement
@@ -78,6 +79,7 @@ export function ResponsiveSectionList<T>({
   showsVerticalScrollIndicator = true,
   stickySectionHeadersEnabled = true,
   contentInsetAdjustmentBehavior = "automatic",
+  bottomInset = 90,
   ListHeaderComponent,
 }: ResponsiveSectionListProps<T>) {
   const [screenWidth, setScreenWidth] = useState<number>(
@@ -263,7 +265,7 @@ export function ResponsiveSectionList<T>({
         stickySectionHeadersEnabled={stickySectionHeadersEnabled}
         refreshControl={refreshControl}
         ListHeaderComponent={ListHeaderComponent}
-        ListFooterComponent={() => <View style={{ height: 90 }} />}
+        ListFooterComponent={<View style={{ height: bottomInset }} />}
       />
     </View>
   );

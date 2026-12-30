@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode } from "react";
-import { TimeRangeOption } from "../components/TimeRangeFAB";
+
+export type TimeRangeOption = "1y" | "3y" | "5y" | "Max";
 
 interface TimeRangeContextType {
   selectedTimeRange: TimeRangeOption;
