@@ -1,64 +1,97 @@
 name: Release
 
+# Règle : le code des dépendances (npm, Gradle) ne voit jamais un secret. La
+# compilation n'en a aucun ; la signature n'exécute que des outils du JDK et du SDK.
 on:
   push:
     branches: [main]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4
         id: release
 
   # Ici et non sur `release:` : une release créée avec GITHUB_TOKEN ne
   # déclenche aucun autre workflow.
-  android:
+  android-build:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-24.04
-    # Porte les secrets ; limité à la branche main.
-    environment: release
-    env:
-      HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
-      - name: Clé de signature
+      - run: node scripts/build.js android --release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-debug-signed
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
+
+  # Ni checkout ni npm : rien du dépôt ne s'exécute à côté des secrets.
+  android-sign:
+    needs: [release-please, android-build]
+    runs-on: ubuntu-24.04
+    environment: release
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: android-debug-signed
+          path: out
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Signature avec ta clé
+        if: env.HAS_KEY == 'true'
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          [ -n "$KEYSTORE" ] || exit 0
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-      - run: node scripts/build.js android --release
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      - uses: actions/upload-artifact@v4
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          echo "$KEYSTORE" | base64 -d > "$keystore"
+          aab=$(find out -name app-release.aab)
+          apk=$(find out -name app-release.apk)
+          # Retirer la signature de debug : Play refuse deux signataires.
+          zip -q -d "$aab" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF'
+          jarsigner -keystore "$keystore" -storepass:env STORE_PASS \
+            -keypass:env KEY_PASS "$aab" "$KEY_ALIAS"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" sign --ks "$keystore" --ks-pass env:STORE_PASS \
+            --key-pass env:KEY_PASS --ks-key-alias "$KEY_ALIAS" "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: hemea-android-${{ needs.release-please.outputs.tag_name }}
-          path: |
-            android/app/build/outputs/bundle/release/*.aab
-            android/app/build/outputs/apk/release/*.apk
+          path: out
       # Piste de test interne, l'équivalent de TestFlight. Sauté tant que la clé
       # Play ou la clé de signature manque (Play refuse la clé de debug).
       - name: Envoi sur le Play Store
-        if: env.HAS_PLAY_KEY == 'true' && env.ANDROID_KEYSTORE_PATH != ''
+        if: env.HAS_PLAY_KEY == 'true' && env.HAS_KEY == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -67,4 +100,4 @@ jobs:
           # `draft` tant que l'app n'a jamais été publiée ; ensuite, mettre la
           # variable PLAY_RELEASE_STATUS à `completed`.
           status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
-          releaseFiles: android/app/build/outputs/bundle/release/*.aab
+          releaseFiles: out/**/app-release.aab

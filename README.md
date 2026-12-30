@@ -118,6 +118,8 @@ version à jour à partir des messages de commit (`fix:`, `feat:`, `feat!:`). La
 fusionner crée le tag et la release, met à jour `package.json` et `app.json`, et
 construit Android. Les PR se fusionnent en *squash*, avec un titre de cette forme.
 
+Configuration pas à pas et protections : [`.github/CI_SETUP.md`](.github/CI_SETUP.md).
+
 Secrets Android, à ajouter dans l'environnement GitHub `release`
 (*Settings → Environments*), limité à `main` :
 
