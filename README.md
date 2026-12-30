@@ -108,7 +108,7 @@ xcrun xctrace list devices
 npx expo run:ios --device "<identifiant>" --configuration Release
 ```
 
-Sur Xcode Cloud, `ios/ci_scripts/ci_post_clone.sh` (seul fichier versionné de
+iOS se compile sur Xcode Cloud (GitHub Actions ne construit qu'Android). Là, `ios/ci_scripts/ci_post_clone.sh` (seul fichier versionné de
 `ios/`) lance `scripts/xcode-cloud.sh`, qui génère le workspace `Hma`.
 
 ## Versions
