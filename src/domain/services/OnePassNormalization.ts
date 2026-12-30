@@ -300,8 +300,9 @@ export function fuseOnePassPages(
       const existing = seen.get(entry.labKey);
       if (existing) {
         if (
-          existing.rawValue !== entry.rawValue ||
-          existing.rawUnit !== entry.rawUnit
+          existing.value !== entry.value ||
+          existing.comparator !== entry.comparator ||
+          canonicalizeUnit(existing.rawUnit) !== canonicalizeUnit(entry.rawUnit)
         ) {
           warnings.push({
             code: "conflict",

@@ -225,13 +225,6 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
       ...prev,
       [key]: isActive,
     }));
-
-    if (!isActive) {
-      setRawInputs((prev) => ({
-        ...prev,
-        [key]: "",
-      }));
-    }
   };
 
   const getReferenceRange = (labKey: string) => {

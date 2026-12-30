@@ -560,6 +560,22 @@ describe("fuseOnePassPages", () => {
     expect(fused.warnings[0].code).toBe("missingUnit");
   });
 
+  it("accepts a duplicate that is only written differently", () => {
+    const fused = fuseOnePassPages([
+      makePage({
+        pageIndex: 0,
+        results: [makeSlot({ analyteId: "crp", value: "14,5", unit: "mg/L" })],
+      }),
+      makePage({
+        pageIndex: 1,
+        results: [makeSlot({ analyteId: "crp", value: "14.50", unit: "mg/l" })],
+      }),
+    ]);
+
+    expect(fused.confidence).toEqual({ "Protéine C Reactive": "high" });
+    expect(fused.warnings).toEqual([]);
+  });
+
   it("flags a duplicate with the same value but a different unit", () => {
     // Given
     const pages = [

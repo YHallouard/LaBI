@@ -1029,6 +1029,26 @@ describe("AnalysisEditModal", () => {
       expect(queryByText("Low confidence")).toBeNull();
     });
 
+    test("should keep the value next to its confidence when switched off and on", () => {
+      const { getByTestId, queryByDisplayValue, queryByText } =
+        renderAnalysisEditModal({ confidence: { Hémoglobine: "high" } });
+      const toggle = (value: boolean) =>
+        fireEvent(
+          getByTestId("item-0-1").findByProps({
+            accessibilityRole: "switch",
+          }),
+          "valueChange",
+          value
+        );
+
+      toggle(false);
+      expect(queryByText("High confidence")).toBeNull();
+
+      toggle(true);
+      expect(queryByText("High confidence")).toBeTruthy();
+      expect(queryByDisplayValue("14.5")).toBeTruthy();
+    });
+
     test("should show no confidence for a manual entry", () => {
       const { queryAllByTestId } = renderAnalysisEditModal();
 
