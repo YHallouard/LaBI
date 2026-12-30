@@ -282,6 +282,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
           keyExtractor={keyExtractor}
           contentContainerStyle={styles.scrollViewContent}
           bottomInset={bottomInset}
+          contentInsetAdjustmentBehavior="never"
           maxColumns={3}
           thresholds={{ twoColumns: 1000, threeColumns: 1400 }}
           showsVerticalScrollIndicator={true}
