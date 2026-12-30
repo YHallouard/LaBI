@@ -10,11 +10,11 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
-  FadeInDown,
-  FadeOutDown,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  ZoomIn,
+  ZoomOut,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colorPalette, glass } from "../../config/themes";
@@ -153,8 +153,9 @@ export const TabBarAccessory: React.FC<{ content: TabBarAccessoryContent }> = ({
 }) => (
   <Animated.View
     testID="tab-bar-accessory"
-    entering={FadeInDown.duration(250)}
-    exiting={FadeOutDown.duration(200)}
+    // Pas de fondu : iOS n'affiche pas le verre sous un parent d'opacité 0.
+    entering={ZoomIn.duration(250)}
+    exiting={ZoomOut.duration(200)}
     style={styles.container}
   >
     <GlassSurface

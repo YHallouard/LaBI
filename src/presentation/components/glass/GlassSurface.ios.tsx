@@ -17,8 +17,8 @@ interface GlassSurfaceProps {
   overlayColor?: string;
 }
 
-// Le premier dit que l'API existe, le second que l'app a le style Liquid Glass
-// (faux avec UIDesignRequiresCompatibility, voir backlog/liquid-glass.md).
+// Faux avant iOS 26. Ne jamais poser ce composant sous un parent d'opacité 0 :
+// le verre ne s'affiche alors pas du tout.
 const USE_NATIVE_GLASS =
   isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
