@@ -27,8 +27,10 @@ créée avec `GITHUB_TOKEN`, ne déclenche pas la CI (la fermer puis la rouvrir 
 *Settings → Actions → General* :
 - *Actions permissions* : « Allow YHallouard, and select non-YHallouard, actions » ; cocher
   *Allow actions created by GitHub*, puis autoriser
-  `googleapis/release-please-action@*, r0adkll/upload-google-play@*`.
-- Cocher *Require actions to be pinned to a full-length commit SHA*.
+  `googleapis/release-please-action@*, r0adkll/upload-google-play@*,
+  JamesIves/github-pages-deploy-action@*`.
+- Cocher *Require actions to be pinned to a full-length commit SHA*, **une fois la PR #3
+  fusionnée** (avant, la publication de la politique de confidentialité échouerait).
 - *Approval for running fork pull request workflows* : **all external contributors**.
 - *Workflow permissions* : *Read repository contents* ; cocher *Allow GitHub Actions to
   create and approve pull requests* (nécessaire à release-please).
