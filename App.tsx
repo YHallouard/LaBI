@@ -8,6 +8,7 @@ import { initializeApp } from "./src/infrastructure/AppInitializer";
 import { RepositoryFactory } from "./src/infrastructure/repositories/RepositoryFactory";
 import { ProfileService } from "./src/domain/services/ProfileService";
 import { colorPalette } from "./src/config/themes";
+import { LanguageProvider, useLanguage } from "./src/presentation/i18n";
 import { AppNavigator } from "./src/presentation/navigation/AppNavigator";
 import {
   GetAnalysesUseCase,
@@ -15,8 +16,6 @@ import {
   GetLabTestDataUseCase,
 } from "./src/domain/usecases/GetAnalysesUseCase";
 import { AnalyzePdfUseCase } from "./src/domain/usecases/AnalyzePdfUseCase";
-import { CreateManualAnalysisUseCase } from "./src/domain/usecases/CreateManualAnalysisUseCase";
-import { SQLiteBiologicalAnalysisRepository } from "./src/adapters/repositories/SQLiteBiologicalAnalysisRepository";
 import { OnDeviceOcrService } from "./src/adapters/services/OnDeviceOcrService";
 import { NativeTextExtractor } from "./src/adapters/services/NativeTextExtractor";
 import { OrtWordPassEngine } from "./src/adapters/services/OrtWordPassEngine";
@@ -67,8 +66,18 @@ SplashScreen.setOptions({
 });
 
 export default function App() {
+  return (
+    <LanguageProvider>
+      <AppContent />
+    </LanguageProvider>
+  );
+}
+
+function AppContent() {
+  const { t } = useLanguage();
   const [bundle, setBundle] = useState<UseCasesBundle | null>(null);
-  const [appError, setAppError] = useState<string | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const appError = hasFailed ? t.common.initFailed : null;
   const [forceReload, setForceReload] = useState(0);
   const [isAppInitialized, setIsAppInitialized] = useState(false);
 
@@ -93,7 +102,7 @@ export default function App() {
       setIsAppInitialized(true);
     } catch (error) {
       console.error("Error during initialization", error);
-      setAppError("Failed to initialize application. Please restart the app.");
+      setHasFailed(true);
       setIsAppInitialized(true);
     } finally {
       isInitializing.current = false;
@@ -151,10 +160,6 @@ export default function App() {
     );
     const getUserAgeUseCase = new GetUserAgeUseCase();
 
-    const createManualAnalysis = new CreateManualAnalysisUseCase(
-      biologicalAnalysisRepository
-    );
-
     const modelSource = new BundledModelSource();
     const analyzePdfUseCase = new AnalyzePdfUseCase(
       new OnDeviceOcrService(
@@ -186,7 +191,7 @@ export default function App() {
 
   const handleManualReload = (): void => {
     setBundle(null);
-    setAppError(null);
+    setHasFailed(false);
     setForceReload((v) => v + 1);
     startInitialization();
   };

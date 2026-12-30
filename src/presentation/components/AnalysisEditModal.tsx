@@ -28,6 +28,8 @@ import {
 import { GetReferenceRangeUseCase } from "../../domain/usecases/GetReferenceRangeUseCase";
 import { ResponsiveSectionList } from ".";
 import { colorPalette } from "../../config/themes";
+import { useLanguage } from "../i18n";
+import type { ImportWarning } from "../../domain/entities/ImportWarning";
 
 interface AnalysisEditModalProps {
   visible: boolean;
@@ -40,7 +42,7 @@ interface AnalysisEditModalProps {
   /** Clés dont la valeur lue est incertaine : signalées à la vérification. */
   doubtfulKeys?: string[];
   /** Avertissements de lecture affichés avant l'enregistrement. */
-  warnings?: string[];
+  warnings?: ImportWarning[];
 }
 
 const DecimalInput = ({
@@ -83,7 +85,7 @@ const DecimalInput = ({
 export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   visible,
   analysis,
-  title = "Edit Analysis",
+  title,
   getReferenceRangeUseCase,
   onSave,
   onSaved,
@@ -91,6 +93,8 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   doubtfulKeys = [],
   warnings = [],
 }) => {
+  const { t } = useLanguage();
+
   const [editedValues, setEditedValues] = useState<Record<string, LabValue>>(
     {}
   );
@@ -237,7 +241,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
       onClose();
     } catch (err) {
       console.error("Failed to save changes:", err);
-      Alert.alert("Error", "Failed to save changes");
+      Alert.alert(t.common.error, t.analysis.saveError);
     } finally {
       setSaving(false);
     }
@@ -250,11 +254,11 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   const renderSectionHeader = useCallback(
     (title: string) => (
       <View style={styles.sectionHeaderContainer}>
-        <Text style={styles.sectionHeaderTitle}>{title}</Text>
+        <Text style={styles.sectionHeaderTitle}>{t.lab.category(title)}</Text>
         <View style={styles.sectionHeaderLine} />
       </View>
     ),
-    []
+    [t]
   );
 
   const renderLabValueItem = useCallback(
@@ -281,7 +285,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
           ]}
         >
           <View style={styles.labHeaderRow}>
-            <Text style={styles.labValueName}>{labKey}</Text>
+            <Text style={styles.labValueName}>{t.lab.name(labKey)}</Text>
             {isDoubtful && (
               <View style={styles.doubtfulBadge}>
                 <Ionicons
@@ -289,7 +293,9 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                   size={14}
                   color={colorPalette.feedback.warning}
                 />
-                <Text style={styles.doubtfulBadgeText}>To verify</Text>
+                <Text style={styles.doubtfulBadgeText}>
+                  {t.analysis.toVerify}
+                </Text>
               </View>
             )}
             <Switch
@@ -308,7 +314,9 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
           </View>
 
           {!isActive ? (
-            <Text style={styles.notAvailableText}>Non disponible</Text>
+            <Text style={styles.notAvailableText}>
+              {t.analysis.notAvailable}
+            </Text>
           ) : (
             <View>
               <View style={styles.valueRow}>
@@ -326,7 +334,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
 
               {refRange && (
                 <Text style={styles.referenceRange}>
-                  Normal range: {refRange.min.toFixed(2)} -{" "}
+                  {t.analysis.normalRange} {refRange.min.toFixed(2)} -{" "}
                   {refRange.max.toFixed(2)} {LAB_VALUE_UNITS[labKey] || ""}
                 </Text>
               )}
@@ -335,7 +343,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         </View>
       );
     },
-    [editedValues, activeMetrics, rawInputs, editedDate, doubtfulKeys]
+    [editedValues, activeMetrics, rawInputs, editedDate, doubtfulKeys, t]
   );
 
   const sections = useMemo(
@@ -353,7 +361,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
     []
   );
 
-  const formattedDate = editedDate.toLocaleDateString("fr-FR");
+  const formattedDate = editedDate.toLocaleDateString(t.locale);
 
   return (
     <Modal
@@ -368,10 +376,10 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
       >
         <View style={styles.header}>
           <TouchableOpacity onPress={handleCancel} style={styles.cancelButton}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
           </TouchableOpacity>
 
-          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.title}>{title ?? t.analysis.editTitle}</Text>
 
           <TouchableOpacity
             onPress={handleSave}
@@ -384,7 +392,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                 color={colorPalette.neutral.white}
               />
             ) : (
-              <Text style={styles.saveButtonText}>Save</Text>
+              <Text style={styles.saveButtonText}>{t.common.save}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -411,6 +419,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                 testID="dateTimePicker"
                 value={editedDate}
                 mode="date"
+                locale={t.locale}
                 display={Platform.OS === "ios" ? "inline" : "default"}
                 themeVariant="light"
                 onChange={(event, selectedDate) => {
@@ -425,7 +434,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                   style={styles.iosCloseButton}
                   onPress={() => setShowDatePicker(false)}
                 >
-                  <Text style={styles.iosCloseButtonText}>Done</Text>
+                  <Text style={styles.iosCloseButtonText}>{t.common.done}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -441,12 +450,12 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                 color={colorPalette.feedback.warning}
               />
               <Text style={styles.warningsTitle}>
-                Please verify before saving
+                {t.analysis.verifyBeforeSaving}
               </Text>
             </View>
             {warnings.map((warning, index) => (
               <Text key={index} style={styles.warningText}>
-                {warning}
+                {t.warning(warning)}
               </Text>
             ))}
           </View>

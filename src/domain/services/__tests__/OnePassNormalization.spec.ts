@@ -380,7 +380,7 @@ describe("fuseOnePassPages", () => {
       comparator: "<",
     });
     expect(fused.doubtfulKeys).toEqual(["Protéine C Reactive"]);
-    expect(fused.warnings[0]).toContain("comparator");
+    expect(fused.warnings[0].code).toBe("comparator");
   });
 
   it("assumes the app unit when no unit is printed and flags it", () => {
@@ -397,7 +397,7 @@ describe("fuseOnePassPages", () => {
     // Then
     expect(fused.entries[0]).toMatchObject({ labKey: "TSH", unit: "mUI/L" });
     expect(fused.doubtfulKeys).toEqual(["TSH"]);
-    expect(fused.warnings[0]).toContain("no unit printed");
+    expect(fused.warnings[0].code).toBe("missingUnit");
   });
 
   it("refuses a value whose unit cannot be converted", () => {
@@ -413,7 +413,7 @@ describe("fuseOnePassPages", () => {
 
     // Then
     expect(fused.entries).toEqual([]);
-    expect(fused.warnings[0]).toContain("cannot be converted");
+    expect(fused.warnings[0].code).toBe("unconvertibleUnit");
   });
 
   it("skips an unreadable value with a warning", () => {
@@ -431,7 +431,7 @@ describe("fuseOnePassPages", () => {
 
     // Then
     expect(fused.entries).toEqual([]);
-    expect(fused.warnings[0]).toContain("could not be read");
+    expect(fused.warnings[0].code).toBe("unreadableValue");
   });
 
   it("keeps out-of-list analytes for display only", () => {
@@ -451,8 +451,8 @@ describe("fuseOnePassPages", () => {
     // Then
     expect(fused.entries).toEqual([]);
     expect(fused.warnings).toEqual([
-      "Out of list: rdw = 12,5 % (not stored)",
-      "Out of list: foo = 1 mg/L (not stored)",
+      { code: "outOfList", name: "rdw", printed: "12,5 %" },
+      { code: "outOfList", name: "foo", printed: "1 mg/L" },
     ]);
   });
 
@@ -524,7 +524,7 @@ describe("fuseOnePassPages", () => {
     expect(fused.entries).toHaveLength(1);
     expect(fused.entries[0].value).toBe(14.5);
     expect(fused.doubtfulKeys).toEqual(["Hémoglobine"]);
-    expect(fused.warnings[0]).toContain("conflicting values");
+    expect(fused.warnings[0].code).toBe("conflict");
   });
 
   it("takes the first non-empty document date across pages", () => {
@@ -556,7 +556,7 @@ describe("fuseOnePassPages", () => {
     // Then
     expect(fused.entries[0]).toMatchObject({ labKey: "TSH", unit: "mUI/L" });
     expect(fused.doubtfulKeys).toEqual(["TSH"]);
-    expect(fused.warnings[0]).toContain("no unit printed");
+    expect(fused.warnings[0].code).toBe("missingUnit");
   });
 
   it("flags a duplicate with the same value but a different unit", () => {
@@ -582,7 +582,7 @@ describe("fuseOnePassPages", () => {
     // Then
     expect(fused.entries).toHaveLength(1);
     expect(fused.doubtfulKeys).toEqual(["Hémoglobine"]);
-    expect(fused.warnings[0]).toContain("conflicting values");
+    expect(fused.warnings[0].code).toBe("conflict");
   });
 
   it("trims the printed value of out-of-list analytes", () => {
@@ -599,6 +599,8 @@ describe("fuseOnePassPages", () => {
     const fused = fuseOnePassPages(pages);
 
     // Then
-    expect(fused.warnings).toEqual(["Out of list: foo = 1 (not stored)"]);
+    expect(fused.warnings).toEqual([
+      { code: "outOfList", name: "foo", printed: "1" },
+    ]);
   });
 });

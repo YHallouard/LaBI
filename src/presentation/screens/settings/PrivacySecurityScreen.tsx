@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { HomeStackParamList } from "../../../types/navigation";
 import { colorPalette, generateAlpha } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 type PrivacySecurityScreenProps = {
   navigation: StackNavigationProp<HomeStackParamList, "PrivacySecurityScreen">;
@@ -13,6 +14,8 @@ type PrivacySecurityScreenProps = {
 export const PrivacySecurityScreen: React.FC<PrivacySecurityScreenProps> = ({
   navigation,
 }) => {
+  const { t } = useLanguage();
+
   const openPrivacyPolicy = () => {
     navigation.navigate("PrivacyPolicyWebView");
   };
@@ -27,7 +30,7 @@ export const PrivacySecurityScreen: React.FC<PrivacySecurityScreenProps> = ({
           style={styles.icon}
         />
 
-        <Text style={styles.title}>Privacy & Security</Text>
+        <Text style={styles.title}>{t.titles.privacySecurity}</Text>
 
         <View style={styles.policySection}>
           <Ionicons
@@ -36,12 +39,8 @@ export const PrivacySecurityScreen: React.FC<PrivacySecurityScreenProps> = ({
             color={colorPalette.primary.main}
             style={styles.sectionIcon}
           />
-          <Text style={styles.sectionTitle}>Local Storage Only</Text>
-          <Text style={styles.sectionText}>
-            All your analyses and personal data are stored exclusively on your
-            device. We do not upload or store any of your health data in the
-            cloud.
-          </Text>
+          <Text style={styles.sectionTitle}>{t.privacy.localTitle}</Text>
+          <Text style={styles.sectionText}>{t.privacy.localText}</Text>
         </View>
 
         <View style={styles.policySection}>
@@ -51,18 +50,12 @@ export const PrivacySecurityScreen: React.FC<PrivacySecurityScreenProps> = ({
             color={colorPalette.primary.main}
             style={styles.sectionIcon}
           />
-          <Text style={styles.sectionTitle}>Document Reading</Text>
-          <Text style={styles.sectionText}>
-            Your PDFs and photos are read on your device and are never sent
-            anywhere. The model that reads them ships inside the app.
-          </Text>
+          <Text style={styles.sectionTitle}>{t.privacy.readingTitle}</Text>
+          <Text style={styles.sectionText}>{t.privacy.readingText}</Text>
         </View>
 
         <View style={styles.summaryContainer}>
-          <Text style={styles.summaryText}>
-            Your privacy is our priority. The application is designed to keep
-            your health data private and secure.
-          </Text>
+          <Text style={styles.summaryText}>{t.privacy.note}</Text>
         </View>
 
         <TouchableOpacity
@@ -75,7 +68,7 @@ export const PrivacySecurityScreen: React.FC<PrivacySecurityScreenProps> = ({
             color={colorPalette.neutral.white}
             style={styles.buttonIcon}
           />
-          <Text style={styles.buttonText}>View Privacy Policy</Text>
+          <Text style={styles.buttonText}>{t.privacy.viewPolicy}</Text>
         </TouchableOpacity>
       </View>
     </ScreenLayout>

@@ -22,12 +22,15 @@ import { SaveUserProfileUseCase } from "../../../domain/usecases/SaveUserProfile
 import { EditUserProfileUseCase } from "../../../domain/usecases/EditUserProfileUseCase";
 import { RetrieveUserProfileUseCase } from "../../../domain/usecases/RetrieveUserProfileUseCase";
 import { RepositoryFactory } from "../../../infrastructure/repositories/RepositoryFactory";
+import { useLanguage } from "../../i18n";
 
 type ProfileScreenProps = {
   navigation: StackNavigationProp<HomeStackParamList, "ProfileScreen">;
 };
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
+  const { t } = useLanguage();
+
   const [profile, setProfile] = useState<UserProfile>({
     id: "",
     firstName: "",
@@ -71,7 +74,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
         await loadProfile(retrieveUseCase);
       } catch (error) {
         console.error("Error initializing repositories:", error);
-        setError("Could not initialize repositories");
+        setError(t.profile.loadError);
         setIsLoading(false);
       }
     };
@@ -121,7 +124,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
       }
     } catch (error) {
       console.error("Error loading profile:", error);
-      Alert.alert("Error", "Could not load profile data");
+      Alert.alert(t.common.error, t.profile.loadError);
 
       // Still set a default profile so the UI has something to display
       const defaultProfile = {
@@ -220,10 +223,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 
       // Show a detailed error message to help debug
       Alert.alert(
-        "Error",
-        `Could not save profile data: ${
-          error instanceof Error ? error.message : "Unknown error"
-        }`
+        t.common.error,
+        t.profile.saveError(
+          error instanceof Error ? error.message : t.common.unknownError
+        )
       );
     } finally {
       setIsSaving(false);
@@ -232,22 +235,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 
   const validateProfile = (): boolean => {
     if (!profile.firstName.trim()) {
-      Alert.alert("Error", "First name cannot be empty");
+      Alert.alert(t.common.error, t.profile.firstNameRequired);
       return false;
     }
 
     if (!profile.lastName.trim()) {
-      Alert.alert("Error", "Last name cannot be empty");
+      Alert.alert(t.common.error, t.profile.lastNameRequired);
       return false;
     }
 
     if (!profile.birthDate) {
-      Alert.alert("Error", "Date of birth is required");
+      Alert.alert(t.common.error, t.profile.birthDateRequired);
       return false;
     }
 
     if (!profile.gender) {
-      Alert.alert("Error", "Please select a gender");
+      Alert.alert(t.common.error, t.profile.genderRequired);
       return false;
     }
 
@@ -258,10 +261,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (status !== "granted") {
-      Alert.alert(
-        "Permission Denied",
-        "We need camera roll permission to upload a profile picture"
-      );
+      Alert.alert(t.profile.permissionTitle, t.profile.permissionMessage);
       return;
     }
 
@@ -293,14 +293,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const formatBirthDate = (date?: Date): string => {
-    if (!date) return "Select Date";
+    if (!date) return t.profile.selectDate;
 
     const options: Intl.DateTimeFormatOptions = {
       year: "numeric",
       month: "long",
       day: "numeric",
     };
-    return date.toLocaleDateString(undefined, options);
+    return date.toLocaleDateString(t.locale, options);
   };
 
   const renderProfileImage = () => {
@@ -324,7 +324,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
   };
 
   const showSuccessMessage = () => {
-    setSuccessMessage("Profile saved successfully");
+    setSuccessMessage(t.profile.saved);
     setTimeout(() => setSuccessMessage(null), 3000);
   };
 
@@ -347,7 +347,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
       <ScreenLayout>
         <View style={styles.centered}>
           <ActivityIndicator size="large" color="#2c7be5" />
-          <Text style={styles.loadingText}>Loading profile...</Text>
+          <Text style={styles.loadingText}>{t.profile.loading}</Text>
         </View>
       </ScreenLayout>
     );
@@ -361,11 +361,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
         keyboardVerticalOffset={100}
       >
         <View style={styles.container}>
-          <Text style={styles.title}>Your Profile</Text>
-          <Text style={styles.subtitle}>
-            This information is used to calculate appropriate reference ranges
-            for your lab tests. A profile is required to use the app.
-          </Text>
+          <Text style={styles.title}>{t.profile.title}</Text>
+          <Text style={styles.subtitle}>{t.profile.subtitle}</Text>
 
           {successMessage && (
             <View style={styles.successMessageContainer}>
@@ -387,27 +384,31 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                 onPress={pickImage}
               >
                 <Ionicons name="camera-outline" size={24} color="#2c7be5" />
-                <Text style={styles.changeImageText}>Change Photo</Text>
+                <Text style={styles.changeImageText}>
+                  {t.profile.changePhoto}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
 
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Personal Information</Text>
+              <Text style={styles.sectionTitle}>
+                {t.profile.personalInformation}
+              </Text>
               {profileExists && !isEditMode && (
                 <TouchableOpacity
                   style={styles.editButton}
                   onPress={toggleEditMode}
                 >
                   <Ionicons name="pencil-outline" size={20} color="#2c7be5" />
-                  <Text style={styles.editButtonText}>Edit</Text>
+                  <Text style={styles.editButtonText}>{t.common.edit}</Text>
                 </TouchableOpacity>
               )}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>First Name</Text>
+              <Text style={styles.label}>{t.profile.firstName}</Text>
               {isEditMode ? (
                 <TextInput
                   style={styles.input}
@@ -415,7 +416,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                   onChangeText={(text) =>
                     setProfile({ ...profile, firstName: text })
                   }
-                  placeholder="Enter your first name"
+                  placeholder={t.profile.firstNamePlaceholder}
                 />
               ) : (
                 <Text style={styles.fieldValue}>{profile.firstName}</Text>
@@ -423,7 +424,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Last Name</Text>
+              <Text style={styles.label}>{t.profile.lastName}</Text>
               {isEditMode ? (
                 <TextInput
                   style={styles.input}
@@ -431,7 +432,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                   onChangeText={(text) =>
                     setProfile({ ...profile, lastName: text })
                   }
-                  placeholder="Enter your last name"
+                  placeholder={t.profile.lastNamePlaceholder}
                 />
               ) : (
                 <Text style={styles.fieldValue}>{profile.lastName}</Text>
@@ -439,7 +440,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Date of Birth</Text>
+              <Text style={styles.label}>{t.profile.birthDate}</Text>
               {isEditMode ? (
                 <>
                   <TouchableOpacity
@@ -454,8 +455,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                       style={styles.calendarIcon}
                     />
                     <Text style={styles.datePickerButtonText}>
-                      {formatBirthDate(profile.birthDate)} (Age:{" "}
-                      {calculateAge(profile.birthDate)})
+                      {formatBirthDate(profile.birthDate)} (
+                      {t.profile.age(calculateAge(profile.birthDate))})
                     </Text>
                     <Ionicons name="chevron-down" size={16} color="#95aac9" />
                   </TouchableOpacity>
@@ -467,6 +468,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                           <DateTimePicker
                             value={profile.birthDate || new Date()}
                             mode="date"
+                            locale={t.locale}
                             display="spinner"
                             onChange={handleDateChange}
                             maximumDate={new Date()}
@@ -479,7 +481,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                               style={styles.iosDatePickerButton}
                             >
                               <Text style={styles.iosDatePickerButtonText}>
-                                Cancel
+                                {t.common.cancel}
                               </Text>
                             </TouchableOpacity>
 
@@ -500,7 +502,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                                   styles.iosDatePickerDoneText,
                                 ]}
                               >
-                                Done
+                                {t.common.done}
                               </Text>
                             </TouchableOpacity>
                           </View>
@@ -509,6 +511,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                         <DateTimePicker
                           value={profile.birthDate || new Date()}
                           mode="date"
+                          locale={t.locale}
                           display="default"
                           onChange={handleDateChange}
                           maximumDate={new Date()}
@@ -517,7 +520,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                       )}
                     </View>
                   )}
-                  <Text style={styles.fieldHint}>Tap to change date</Text>
+                  <Text style={styles.fieldHint}>{t.profile.changeDate}</Text>
                 </>
               ) : (
                 <Text style={styles.fieldValue}>
@@ -527,10 +530,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Gender</Text>
-              <Text style={styles.genderNote}>
-                For medical analysis purposes only
-              </Text>
+              <Text style={styles.label}>{t.profile.gender}</Text>
+              <Text style={styles.genderNote}>{t.profile.genderNote}</Text>
 
               {isEditMode ? (
                 <View style={styles.genderOptions}>
@@ -550,7 +551,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                           styles.genderOptionTextSelected,
                       ]}
                     >
-                      Male
+                      {t.profile.male}
                     </Text>
                   </TouchableOpacity>
 
@@ -571,13 +572,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
                           styles.genderOptionTextSelected,
                       ]}
                     >
-                      Female
+                      {t.profile.female}
                     </Text>
                   </TouchableOpacity>
                 </View>
               ) : (
                 <Text style={styles.fieldValue}>
-                  {profile.gender === "male" ? "Male" : "Female"}
+                  {profile.gender === "male"
+                    ? t.profile.male
+                    : t.profile.female}
                 </Text>
               )}
             </View>
@@ -591,7 +594,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
             {isSaving ? (
               <ActivityIndicator size="small" color="#ffffff" />
             ) : (
-              <Text style={styles.saveButtonText}>Save Profile</Text>
+              <Text style={styles.saveButtonText}>{t.profile.save}</Text>
             )}
           </TouchableOpacity>
         </View>

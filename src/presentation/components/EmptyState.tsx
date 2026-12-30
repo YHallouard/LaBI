@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { colorPalette } from "../../config/themes";
 import { ParamListBase } from "@react-navigation/native";
+import { useLanguage } from "../i18n";
 
 interface EmptyStateProps {
   navigation: StackNavigationProp<ParamListBase>;
@@ -18,6 +19,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   subMessage,
   iconName,
 }) => {
+  const { t } = useLanguage();
+
   return (
     <View style={styles.centered}>
       <Ionicons name={iconName} size={60} color={colorPalette.neutral.light} />
@@ -36,7 +39,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           color={colorPalette.neutral.white}
           style={styles.buttonIcon}
         />
-        <Text style={styles.uploadButtonText}>Upload Report</Text>
+        <Text style={styles.uploadButtonText}>{t.analysis.importReport}</Text>
       </TouchableOpacity>
     </View>
   );

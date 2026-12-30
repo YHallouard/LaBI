@@ -10,6 +10,7 @@ import { ScreenLayout } from "../../components/ScreenLayout";
 import { ChoiceCard } from "../../components/ChoiceCard";
 import { AnalysisEditModal } from "../../components/AnalysisEditModal";
 import { colorPalette } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 type UploadScreenProps = {
   navigation: StackNavigationProp<UploadStackParamList, "UploadScreen">;
@@ -22,45 +23,43 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
   createAnalysisUseCase,
   getReferenceRangeUseCase,
 }) => {
+  const { t } = useLanguage();
+
   const [showManualModal, setShowManualModal] = useState(false);
   const [emptyAnalysis] = useState(() => createEmptyBiologicalAnalysis(uuidv4));
 
   return (
     <ScreenLayout scrollable={false}>
       <View style={styles.container}>
-        <Text style={styles.heading}>Comment veux-tu importer ?</Text>
-        <Text style={styles.subheading}>
-          Choisis la méthode qui te convient.
-        </Text>
+        <Text style={styles.heading}>{t.upload.heading}</Text>
+        <Text style={styles.subheading}>{t.upload.subheading}</Text>
 
         <ChoiceCard
-          title="Import par IA"
-          subtitle="Importez un PDF ou une photo, lus directement sur votre téléphone."
+          title={t.upload.aiTitle}
+          subtitle={t.upload.aiSubtitle}
           iconName="sparkles"
           iconColor={colorPalette.primary.main}
-          badge="Recommandé"
-          hint="Sur l'appareil"
+          badge={t.upload.recommended}
+          hint={t.upload.onDevice}
           onPress={() => navigation.navigate("AIImportScreen")}
         />
 
         <ChoiceCard
-          title="Import manuel"
-          subtitle="Saisissez les valeurs vous-même, catégorie par catégorie."
+          title={t.upload.manualTitle}
+          subtitle={t.upload.manualSubtitle}
           iconName="create-outline"
           iconColor={colorPalette.secondary.main}
-          hint="Plein contrôle"
+          hint={t.upload.fullControl}
           onPress={() => setShowManualModal(true)}
         />
 
-        <Text style={styles.footer}>
-          Tu peux changer de méthode à tout moment.
-        </Text>
+        <Text style={styles.footer}>{t.upload.footer}</Text>
       </View>
 
       <AnalysisEditModal
         visible={showManualModal}
         analysis={emptyAnalysis}
-        title="Saisir manuellement"
+        title={t.upload.enterManually}
         getReferenceRangeUseCase={getReferenceRangeUseCase}
         onSave={(analysis) => createAnalysisUseCase.execute(analysis)}
         onSaved={() => {

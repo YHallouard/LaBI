@@ -18,6 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ScreenLayout } from "../../components/ScreenLayout";
 import { EmptyState } from "../../components/EmptyState";
 import { colorPalette } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 type AllAnalysesScreenProps = {
   getAnalysesUseCase: GetAnalysesUseCase;
@@ -29,15 +30,14 @@ export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
   navigation,
   getAnalysesUseCase,
 }) => {
+  const { t } = useLanguage();
+
   const [analyses, setAnalyses] = useState<BiologicalAnalysis[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   useEffect(() => {
-    navigation.setOptions({
-      headerTitle: "Toutes les Analyses",
-    });
     if (getAnalysesUseCase) {
       loadAnalyses();
     }
@@ -53,7 +53,7 @@ export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
       setError(null);
     } catch (err) {
       console.error(err);
-      setError("Failed to load analyses");
+      setError(t.analysis.loadAllError);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -83,7 +83,7 @@ export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
       <ScreenLayout scrollable={false}>
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colorPalette.primary.main} />
-          <Text style={styles.loadingText}>Loading your analyses...</Text>
+          <Text style={styles.loadingText}>{t.analysis.loadingAll}</Text>
         </View>
       </ScreenLayout>
     );
@@ -103,7 +103,7 @@ export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
             style={styles.retryButton}
             onPress={() => loadAnalyses(true)}
           >
-            <Text style={styles.retryButtonText}>Try Again</Text>
+            <Text style={styles.retryButtonText}>{t.common.retry}</Text>
           </TouchableOpacity>
         </View>
       </ScreenLayout>
@@ -115,8 +115,8 @@ export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
       <ScreenLayout scrollable={false}>
         <EmptyState
           navigation={navigation}
-          message="No analyses found"
-          subMessage="Upload a report to get started"
+          message={t.analysis.noneTitle}
+          subMessage={t.analysis.noneHint}
           iconName="file-tray-outline"
         />
       </ScreenLayout>
@@ -135,7 +135,7 @@ export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
             onRefresh={onRefresh}
             colors={[colorPalette.primary.main]}
             tintColor={colorPalette.primary.main}
-            title="Pull to refresh..."
+            title={t.common.pullToRefresh}
             titleColor={colorPalette.neutral.light}
           />
         }

@@ -21,7 +21,8 @@
         "NSLocalNetworkUsageDescription": "$(PRODUCT_NAME) uses local network to sync data between devices",
         "NSBonjourServices": [
           "_hemea-sync._tcp."
-        ]
+        ],
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -79,6 +80,10 @@
       ],
       "@react-native-community/datetimepicker",
       "./plugins/with-hemea-native"
-    ]
+    ],
+    "locales": {
+      "en": "./locales/en.json",
+      "fr": "./locales/fr.json"
+    }
   }
 }

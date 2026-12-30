@@ -1,3 +1,4 @@
+import type { ImportWarning } from "../entities/ImportWarning";
 import { v4 as uuidv4 } from "uuid";
 import { BiologicalAnalysis } from "../../domain/entities/BiologicalAnalysis";
 import { BiologicalAnalysisRepository } from "../../ports/repositories/BiologicalAnalysisRepository";
@@ -11,7 +12,7 @@ import { AgentEventBus } from "../../application/agents/AgentEventBus";
 export interface PendingAnalysis {
   analysis: BiologicalAnalysis;
   doubtfulKeys: string[];
-  warnings: string[];
+  warnings: ImportWarning[];
 }
 
 const SAVING_STEP_LABEL = "Saving analysis";

@@ -29,6 +29,7 @@ import {
 } from "../../contexts/TabBarContext";
 import { AnalysisEditModal } from "../../components/AnalysisEditModal";
 import { colorPalette, generateAlpha } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 // Define the props type for the AnalysisDetails screen
 interface AnalysisDetailsScreenProps
@@ -47,6 +48,8 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
   deleteAnalysisUseCase,
   getReferenceRangeUseCase,
 }) => {
+  const { t } = useLanguage();
+
   const { analysisId } = route.params;
   const [analysis, setAnalysis] = useState<BiologicalAnalysis | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -63,38 +66,34 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
       setError(null);
     } catch (err) {
       console.error("Failed to load analysis:", err);
-      setError("Failed to load analysis details");
+      setError(t.analysis.loadOneError);
     } finally {
       setLoading(false);
     }
-  }, [analysisId, getAnalysisByIdUseCase]);
+  }, [analysisId, getAnalysisByIdUseCase, t]);
 
   const deleteAnalysis = useCallback(async (): Promise<void> => {
     if (!analysis) return;
 
-    Alert.alert(
-      "Delete Analysis",
-      "Are you sure you want to delete this analysis? This action cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setDeleting(true);
-              await deleteAnalysisUseCase.execute(analysisId);
-              navigation.goBack();
-            } catch {
-              Alert.alert("Error", "Failed to delete analysis");
-            } finally {
-              setDeleting(false);
-            }
-          },
+    Alert.alert(t.analysis.deleteTitle, t.analysis.deleteConfirm, [
+      { text: t.common.cancel, style: "cancel" },
+      {
+        text: t.common.delete,
+        style: "destructive",
+        onPress: async () => {
+          try {
+            setDeleting(true);
+            await deleteAnalysisUseCase.execute(analysisId);
+            navigation.goBack();
+          } catch {
+            Alert.alert(t.common.error, t.analysis.deleteError);
+          } finally {
+            setDeleting(false);
+          }
         },
-      ]
-    );
-  }, [analysis, analysisId, deleteAnalysisUseCase, navigation]);
+      },
+    ]);
+  }, [analysis, analysisId, deleteAnalysisUseCase, navigation, t]);
 
   const openEditModal = useCallback((): void => {
     setEditModalVisible(true);
@@ -103,10 +102,10 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
   const handleAnalysisUpdated = useCallback(
     (updatedAnalysis: BiologicalAnalysis) => {
       setAnalysis(updatedAnalysis);
-      setSuccessMessage("Analysis updated successfully");
+      setSuccessMessage(t.analysis.updated);
       setTimeout(() => setSuccessMessage(null), 3000);
     },
-    []
+    [t]
   );
 
   const isReady = analysis !== null && !loading && !error;
@@ -118,7 +117,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
             actions: [
               {
                 key: "delete",
-                label: "Supprimer",
+                label: t.common.delete,
                 icon: "trash-outline",
                 role: "destructive",
                 onPress: deleteAnalysis,
@@ -126,7 +125,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
               },
               {
                 key: "edit",
-                label: "Modifier",
+                label: t.common.edit,
                 icon: "create-outline",
                 role: "primary",
                 onPress: openEditModal,
@@ -135,7 +134,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
             ],
           }
         : null,
-    [isReady, deleteAnalysis, deleting, openEditModal]
+    [isReady, deleteAnalysis, deleting, openEditModal, t]
   );
   useTabBarAccessory(accessory);
   const bottomInset = useAccessoryBottomInset();
@@ -147,7 +146,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
         await loadAnalysis();
       } catch (error) {
         console.error("Failed to initialize services:", error);
-        setError("Failed to initialize application");
+        setError(t.analysis.loadOneError);
       }
     }
 
@@ -171,11 +170,11 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
   const renderSectionHeader = useCallback(
     (title: string) => (
       <View style={styles.sectionHeaderContainer}>
-        <Text style={styles.sectionHeaderTitle}>{title}</Text>
+        <Text style={styles.sectionHeaderTitle}>{t.lab.category(title)}</Text>
         <View style={styles.sectionHeaderLine} />
       </View>
     ),
-    []
+    [t]
   );
 
   const renderLabValueItem = useCallback(
@@ -201,11 +200,13 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
           ]}
         >
           <View style={styles.labHeaderRow}>
-            <Text style={styles.labValueName}>{labKey}</Text>
+            <Text style={styles.labValueName}>{t.lab.name(labKey)}</Text>
           </View>
 
           {!isActive ? (
-            <Text style={styles.notAvailableText}>Non disponible</Text>
+            <Text style={styles.notAvailableText}>
+              {t.analysis.notAvailable}
+            </Text>
           ) : (
             <View>
               <Text
@@ -222,7 +223,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
 
               {refRange && (
                 <Text style={styles.referenceRange}>
-                  Normal range: {refRange.min.toFixed(2)} -{" "}
+                  {t.analysis.normalRange} {refRange.min.toFixed(2)} -{" "}
                   {refRange.max.toFixed(2)} {LAB_VALUE_UNITS[labKey] || ""}
                 </Text>
               )}
@@ -231,7 +232,7 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
         </View>
       );
     },
-    [analysis]
+    [analysis, t]
   );
 
   const sections = useMemo(
@@ -242,11 +243,8 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
       })),
     []
   );
-   
-  const keyExtractor = useCallback(
-    (labKey: string) => labKey,
-    []
-  );
+
+  const keyExtractor = useCallback((labKey: string) => labKey, []);
 
   if (loading) {
     return <LoadingView />;
@@ -260,13 +258,13 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
     return <AnalysisNotFoundView onGoBack={() => navigation.goBack()} />;
   }
 
-  const formattedDate = analysis.date.toLocaleDateString("fr-FR");
+  const formattedDate = analysis.date.toLocaleDateString(t.locale);
 
   return (
     <ScreenLayout>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Analysis Details</Text>
+          <Text style={styles.title}>{t.titles.analysisDetails}</Text>
 
           {successMessage && (
             <View style={styles.successMessageContainer}>
@@ -294,9 +292,11 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
           <AnalysisEditModal
             visible={editModalVisible}
             analysis={analysis}
-            title="Edit Analysis"
+            title={t.analysis.editTitle}
             getReferenceRangeUseCase={getReferenceRangeUseCase}
-            onSave={async (updated) => { await updateAnalysisUseCase.execute(updated); }}
+            onSave={async (updated) => {
+              await updateAnalysisUseCase.execute(updated);
+            }}
             onSaved={handleAnalysisUpdated}
             onClose={() => setEditModalVisible(false)}
           />
@@ -306,14 +306,18 @@ const AnalysisDetailsScreen: React.FC<AnalysisDetailsScreenProps> = ({
   );
 };
 
-const LoadingView = () => (
-  <ScreenLayout>
-    <View style={styles.centered}>
-      <ActivityIndicator size="large" color={colorPalette.primary.main} />
-      <Text style={styles.loadingText}>Loading analysis details...</Text>
-    </View>
-  </ScreenLayout>
-);
+const LoadingView = () => {
+  const { t } = useLanguage();
+
+  return (
+    <ScreenLayout>
+      <View style={styles.centered}>
+        <ActivityIndicator size="large" color={colorPalette.primary.main} />
+        <Text style={styles.loadingText}>{t.analysis.loadingOne}</Text>
+      </View>
+    </ScreenLayout>
+  );
+};
 
 const ErrorView = ({
   error,
@@ -321,27 +325,35 @@ const ErrorView = ({
 }: {
   error: string;
   onRetry: () => void;
-}) => (
-  <ScreenLayout>
-    <View style={styles.centered}>
-      <Text style={styles.errorText}>{error}</Text>
-      <TouchableOpacity style={styles.button} onPress={onRetry}>
-        <Text style={styles.buttonText}>Try Again</Text>
-      </TouchableOpacity>
-    </View>
-  </ScreenLayout>
-);
+}) => {
+  const { t } = useLanguage();
 
-const AnalysisNotFoundView = ({ onGoBack }: { onGoBack: () => void }) => (
-  <ScreenLayout>
-    <View style={styles.centered}>
-      <Text style={styles.errorText}>Analysis not found</Text>
-      <TouchableOpacity style={styles.button} onPress={onGoBack}>
-        <Text style={styles.buttonText}>Go Back</Text>
-      </TouchableOpacity>
-    </View>
-  </ScreenLayout>
-);
+  return (
+    <ScreenLayout>
+      <View style={styles.centered}>
+        <Text style={styles.errorText}>{error}</Text>
+        <TouchableOpacity style={styles.button} onPress={onRetry}>
+          <Text style={styles.buttonText}>{t.common.retry}</Text>
+        </TouchableOpacity>
+      </View>
+    </ScreenLayout>
+  );
+};
+
+const AnalysisNotFoundView = ({ onGoBack }: { onGoBack: () => void }) => {
+  const { t } = useLanguage();
+
+  return (
+    <ScreenLayout>
+      <View style={styles.centered}>
+        <Text style={styles.errorText}>{t.analysis.notFound}</Text>
+        <TouchableOpacity style={styles.button} onPress={onGoBack}>
+          <Text style={styles.buttonText}>{t.common.back}</Text>
+        </TouchableOpacity>
+      </View>
+    </ScreenLayout>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

@@ -20,6 +20,7 @@ import { HelpCenterScreen } from "../screens/settings/HelpCenterScreen";
 import { PrivacySecurityScreen } from "../screens/settings/PrivacySecurityScreen";
 import { AboutScreen } from "../screens/settings/AboutScreen";
 import { PrivacyPolicyWebViewScreen } from "../screens/settings/PrivacyPolicyWebViewScreen";
+import { LanguageSettingsScreen } from "../screens/settings/LanguageSettingsScreen";
 import { SyncScreen } from "../screens/settings/SyncScreen";
 import AnalysisDetailsScreen from "../screens/home/AnalysisDetailsScreen";
 import { AllAnalysesScreen } from "../screens/home/AllAnalysesScreen";
@@ -62,6 +63,7 @@ import {
   UploadStackParamList,
 } from "../../types/navigation";
 import { colorPalette, theme } from "../../config/themes";
+import { useLanguage } from "../i18n";
 
 const HomeStackNavigator = createStackNavigator<HomeStackParamList>();
 const ChartStackNavigator = createStackNavigator<ChartStackParamList>();
@@ -214,215 +216,214 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
     onManualReload,
   }) => {
     const createHomeStack = React.useMemo((): (() => React.ReactElement) => {
-      const HomeStackComponent = (): React.ReactElement => (
-        <HomeStackNavigator.Navigator screenOptions={defaultStackOptions}>
-          <HomeStackNavigator.Screen
-            name="HomeScreen"
-            options={{
-              headerTitle: "",
-              headerTransparent: true,
-              headerStyle: {
-                backgroundColor: "transparent",
-                shadowOpacity: 0,
-                elevation: 0,
-              },
-            }}
-          >
-            {(props: StackScreenProps<HomeStackParamList, "HomeScreen">) => {
-              if (
-                !getAnalysesUseCase ||
-                !getLabTestDataUseCase ||
-                !calculateStatisticsUseCase ||
-                !getReferenceRangeUseCase ||
-                !getPinnedMetricsUseCase ||
-                !savePinnedMetricsUseCase ||
-                !calculateHealthMagnitudeUseCase ||
-                !retrieveUserProfileUseCase ||
-                !getUserAgeUseCase
-              ) {
-                return (
-                  <ErrorView errorMessage="Required services are not available for Home." />
-                );
-              }
-              return (
-                <HomeScreen
-                  {...props}
-                  getAnalysesUseCase={getAnalysesUseCase}
-                  getLabTestDataUseCase={getLabTestDataUseCase}
-                  calculateStatisticsUseCase={calculateStatisticsUseCase}
-                  getReferenceRangeUseCase={getReferenceRangeUseCase}
-                  getPinnedMetricsUseCase={getPinnedMetricsUseCase}
-                  savePinnedMetricsUseCase={savePinnedMetricsUseCase}
-                  calculateHealthMagnitudeUseCase={
-                    calculateHealthMagnitudeUseCase
-                  }
-                  retrieveUserProfileUseCase={retrieveUserProfileUseCase}
-                  getUserAgeUseCase={getUserAgeUseCase}
-                />
-              );
-            }}
-          </HomeStackNavigator.Screen>
-          <HomeStackNavigator.Screen
-            name="AllAnalysesScreen"
-            options={{
-              headerTitle: "All Analyses",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-          >
-            {(
-              props: StackScreenProps<HomeStackParamList, "AllAnalysesScreen">
-            ) => {
-              if (!getAnalysesUseCase || !deleteAnalysisUseCase) {
-                return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
-                );
-              }
-              return (
-                <AllAnalysesScreen
-                  {...props}
-                  getAnalysesUseCase={getAnalysesUseCase}
-                  deleteAnalysisUseCase={deleteAnalysisUseCase}
-                />
-              );
-            }}
-          </HomeStackNavigator.Screen>
-          <HomeStackNavigator.Screen
-            name="AnalysisDetails"
-            options={{
-              headerTitle: "Analysis Details",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-          >
-            {(
-              props: StackScreenProps<HomeStackParamList, "AnalysisDetails">
-            ) => {
-              if (
-                !getAnalysisByIdUseCase ||
-                !updateAnalysisUseCase ||
-                !deleteAnalysisUseCase ||
-                !getReferenceRangeUseCase
-              ) {
-                return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
-                );
-              }
-              return (
-                <AnalysisDetailsScreen
-                  {...props}
-                  getAnalysisByIdUseCase={getAnalysisByIdUseCase}
-                  updateAnalysisUseCase={updateAnalysisUseCase}
-                  deleteAnalysisUseCase={deleteAnalysisUseCase}
-                  getReferenceRangeUseCase={getReferenceRangeUseCase}
-                />
-              );
-            }}
-          </HomeStackNavigator.Screen>
-          <HomeStackNavigator.Screen
-            name="SettingsScreen"
-            options={{
-              headerTitle: "Settings",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-          >
-            {(
-              props: StackScreenProps<HomeStackParamList, "SettingsScreen">
-            ) => {
-              if (!resetDatabaseUseCase) {
-                return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
-                );
-              }
-              return <SettingsScreen {...props} />;
-            }}
-          </HomeStackNavigator.Screen>
-          <HomeStackNavigator.Screen
-            name="HelpCenterScreen"
-            options={{
-              headerTitle: "Help Center",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={HelpCenterScreen}
-          />
-          <HomeStackNavigator.Screen
-            name="PrivacySecurityScreen"
-            options={{
-              headerTitle: "Privacy & Security",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={PrivacySecurityScreen}
-          />
-          <HomeStackNavigator.Screen
-            name="AboutScreen"
-            options={{
-              headerTitle: "About",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={AboutScreen}
-          />
-          <HomeStackNavigator.Screen
-            name="PrivacyPolicyWebView"
-            options={{
-              headerTitle: "Privacy Policy",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={PrivacyPolicyWebViewScreen}
-          />
-          <HomeStackNavigator.Screen
-            name="DatabaseSettingsScreen"
-            options={{
-              headerTitle: "Database Settings",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-          >
-            {(
-              props: StackScreenProps<
-                HomeStackParamList,
-                "DatabaseSettingsScreen"
-              >
-            ) => {
-              if (!resetDatabaseUseCase) {
-                return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
-                );
-              }
+      const HomeStackComponent = (): React.ReactElement => {
+        const { t } = useLanguage();
 
-              return (
-                <DatabaseSettingsScreen
-                  {...props}
-                  resetDatabaseUseCase={resetDatabaseUseCase}
-                  onManualReload={onManualReload}
-                />
-              );
-            }}
-          </HomeStackNavigator.Screen>
-          <HomeStackNavigator.Screen
-            name="ProfileScreen"
-            options={{
-              headerTitle: "User Profile",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={ProfileScreen}
-          />
-          <HomeStackNavigator.Screen
-            name="SyncScreen"
-            options={{
-              headerTitle: "Device Sync",
-              headerBackTitle: " ",
-              headerLeftContainerStyle: { paddingLeft: 10 },
-            }}
-            component={SyncScreen}
-          />
-        </HomeStackNavigator.Navigator>
-      );
+        return (
+          <HomeStackNavigator.Navigator screenOptions={defaultStackOptions}>
+            <HomeStackNavigator.Screen
+              name="HomeScreen"
+              options={{
+                headerTitle: "",
+                headerTransparent: true,
+                headerStyle: {
+                  backgroundColor: "transparent",
+                  shadowOpacity: 0,
+                  elevation: 0,
+                },
+              }}
+            >
+              {(props: StackScreenProps<HomeStackParamList, "HomeScreen">) => {
+                if (
+                  !getAnalysesUseCase ||
+                  !getLabTestDataUseCase ||
+                  !calculateStatisticsUseCase ||
+                  !getReferenceRangeUseCase ||
+                  !getPinnedMetricsUseCase ||
+                  !savePinnedMetricsUseCase ||
+                  !calculateHealthMagnitudeUseCase ||
+                  !retrieveUserProfileUseCase ||
+                  !getUserAgeUseCase
+                ) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
+                return (
+                  <HomeScreen
+                    {...props}
+                    getAnalysesUseCase={getAnalysesUseCase}
+                    getLabTestDataUseCase={getLabTestDataUseCase}
+                    calculateStatisticsUseCase={calculateStatisticsUseCase}
+                    getReferenceRangeUseCase={getReferenceRangeUseCase}
+                    getPinnedMetricsUseCase={getPinnedMetricsUseCase}
+                    savePinnedMetricsUseCase={savePinnedMetricsUseCase}
+                    calculateHealthMagnitudeUseCase={
+                      calculateHealthMagnitudeUseCase
+                    }
+                    retrieveUserProfileUseCase={retrieveUserProfileUseCase}
+                    getUserAgeUseCase={getUserAgeUseCase}
+                  />
+                );
+              }}
+            </HomeStackNavigator.Screen>
+            <HomeStackNavigator.Screen
+              name="AllAnalysesScreen"
+              options={{
+                headerTitle: t.titles.allAnalyses,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+            >
+              {(
+                props: StackScreenProps<HomeStackParamList, "AllAnalysesScreen">
+              ) => {
+                if (!getAnalysesUseCase || !deleteAnalysisUseCase) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
+                return (
+                  <AllAnalysesScreen
+                    {...props}
+                    getAnalysesUseCase={getAnalysesUseCase}
+                    deleteAnalysisUseCase={deleteAnalysisUseCase}
+                  />
+                );
+              }}
+            </HomeStackNavigator.Screen>
+            <HomeStackNavigator.Screen
+              name="AnalysisDetails"
+              options={{
+                headerTitle: t.titles.analysisDetails,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+            >
+              {(
+                props: StackScreenProps<HomeStackParamList, "AnalysisDetails">
+              ) => {
+                if (
+                  !getAnalysisByIdUseCase ||
+                  !updateAnalysisUseCase ||
+                  !deleteAnalysisUseCase ||
+                  !getReferenceRangeUseCase
+                ) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
+                return (
+                  <AnalysisDetailsScreen
+                    {...props}
+                    getAnalysisByIdUseCase={getAnalysisByIdUseCase}
+                    updateAnalysisUseCase={updateAnalysisUseCase}
+                    deleteAnalysisUseCase={deleteAnalysisUseCase}
+                    getReferenceRangeUseCase={getReferenceRangeUseCase}
+                  />
+                );
+              }}
+            </HomeStackNavigator.Screen>
+            <HomeStackNavigator.Screen
+              name="SettingsScreen"
+              options={{
+                headerTitle: t.titles.settings,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+            >
+              {(
+                props: StackScreenProps<HomeStackParamList, "SettingsScreen">
+              ) => {
+                if (!resetDatabaseUseCase) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
+                return <SettingsScreen {...props} />;
+              }}
+            </HomeStackNavigator.Screen>
+            <HomeStackNavigator.Screen
+              name="HelpCenterScreen"
+              options={{
+                headerTitle: t.titles.helpCenter,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+              component={HelpCenterScreen}
+            />
+            <HomeStackNavigator.Screen
+              name="PrivacySecurityScreen"
+              options={{
+                headerTitle: t.titles.privacySecurity,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+              component={PrivacySecurityScreen}
+            />
+            <HomeStackNavigator.Screen
+              name="AboutScreen"
+              options={{
+                headerTitle: t.titles.about,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+              component={AboutScreen}
+            />
+            <HomeStackNavigator.Screen
+              name="PrivacyPolicyWebView"
+              options={{
+                headerTitle: t.titles.privacyPolicy,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+              component={PrivacyPolicyWebViewScreen}
+            />
+            <HomeStackNavigator.Screen
+              name="DatabaseSettingsScreen"
+              options={{
+                headerTitle: t.titles.database,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+            >
+              {(
+                props: StackScreenProps<
+                  HomeStackParamList,
+                  "DatabaseSettingsScreen"
+                >
+              ) => {
+                if (!resetDatabaseUseCase) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
+
+                return (
+                  <DatabaseSettingsScreen
+                    {...props}
+                    resetDatabaseUseCase={resetDatabaseUseCase}
+                    onManualReload={onManualReload}
+                  />
+                );
+              }}
+            </HomeStackNavigator.Screen>
+            <HomeStackNavigator.Screen
+              name="ProfileScreen"
+              options={{
+                headerTitle: t.titles.profile,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+              component={ProfileScreen}
+            />
+            <HomeStackNavigator.Screen
+              name="SyncScreen"
+              options={{
+                headerTitle: t.titles.sync,
+                headerBackTitle: " ",
+                headerLeftContainerStyle: { paddingLeft: 10 },
+              }}
+              component={SyncScreen}
+            />
+            <HomeStackNavigator.Screen
+              name="LanguageSettingsScreen"
+              component={LanguageSettingsScreen}
+              options={{ headerTitle: t.titles.language }}
+            />
+          </HomeStackNavigator.Navigator>
+        );
+      };
       HomeStackComponent.displayName = "HomeStackComponent";
       return HomeStackComponent;
     }, [
@@ -441,54 +442,58 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
     ]);
 
     const createChartStack = React.useMemo((): (() => React.ReactElement) => {
-      const ChartStackComponent = (): React.ReactElement => (
-        <ChartStackNavigator.Navigator screenOptions={defaultStackOptions}>
-          <ChartStackNavigator.Screen
-            name="ChartScreen"
-            options={{
-              headerTitle: () => <HemeaLogo />,
-              headerRight: () => <SettingsButton />,
-              headerTransparent: true,
-              headerStyle: {
-                backgroundColor: "transparent",
-                shadowOpacity: 0,
-                elevation: 0,
-              },
-              headerBackground: () => (
-                <GlassSurface
-                  intensity={glass.blur.chrome}
-                  tint="systemChromeMaterial"
-                  radius={0}
-                  overlayColor={glass.overlay.light}
-                  style={StyleSheet.absoluteFill}
-                />
-              ),
-            }}
-          >
-            {(props: StackScreenProps<ChartStackParamList, "ChartScreen">) => {
-              if (
-                !getAnalysesUseCase ||
-                !getLabTestDataUseCase ||
-                !calculateStatisticsUseCase ||
-                !getReferenceRangeUseCase
-              ) {
+      const ChartStackComponent = (): React.ReactElement => {
+        const { t } = useLanguage();
+
+        return (
+          <ChartStackNavigator.Navigator screenOptions={defaultStackOptions}>
+            <ChartStackNavigator.Screen
+              name="ChartScreen"
+              options={{
+                headerTitle: () => <HemeaLogo />,
+                headerRight: () => <SettingsButton />,
+                headerTransparent: true,
+                headerStyle: {
+                  backgroundColor: "transparent",
+                  shadowOpacity: 0,
+                  elevation: 0,
+                },
+                headerBackground: () => (
+                  <GlassSurface
+                    intensity={glass.blur.chrome}
+                    tint="systemChromeMaterial"
+                    radius={0}
+                    overlayColor={glass.overlay.light}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ),
+              }}
+            >
+              {(
+                props: StackScreenProps<ChartStackParamList, "ChartScreen">
+              ) => {
+                if (
+                  !getAnalysesUseCase ||
+                  !getLabTestDataUseCase ||
+                  !calculateStatisticsUseCase ||
+                  !getReferenceRangeUseCase
+                ) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
                 return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
+                  <ChartScreen
+                    {...props}
+                    getAnalysesUseCase={getAnalysesUseCase}
+                    getLabTestDataUseCase={getLabTestDataUseCase}
+                    calculateStatisticsUseCase={calculateStatisticsUseCase}
+                    getReferenceRangeUseCase={getReferenceRangeUseCase}
+                  />
                 );
-              }
-              return (
-                <ChartScreen
-                  {...props}
-                  getAnalysesUseCase={getAnalysesUseCase}
-                  getLabTestDataUseCase={getLabTestDataUseCase}
-                  calculateStatisticsUseCase={calculateStatisticsUseCase}
-                  getReferenceRangeUseCase={getReferenceRangeUseCase}
-                />
-              );
-            }}
-          </ChartStackNavigator.Screen>
-        </ChartStackNavigator.Navigator>
-      );
+              }}
+            </ChartStackNavigator.Screen>
+          </ChartStackNavigator.Navigator>
+        );
+      };
       ChartStackComponent.displayName = "ChartStackComponent";
       return ChartStackComponent;
     }, [
@@ -499,60 +504,60 @@ export const AppNavigator: React.FC<AppNavigatorProps> = React.memo(
     ]);
 
     const createUploadStack = React.useMemo((): (() => React.ReactElement) => {
-      const UploadStackComponent = (): React.ReactElement => (
-        <UploadStackNavigator.Navigator screenOptions={defaultStackOptions}>
-          <UploadStackNavigator.Screen
-            name="UploadScreen"
-            options={{
-              headerTitle: () => <HemeaLogo />,
-              headerRight: () => <SettingsButton />,
-            }}
-          >
-            {(
-              props: StackScreenProps<UploadStackParamList, "UploadScreen">
-            ) => {
-              if (!createAnalysisUseCase || !getReferenceRangeUseCase) {
-                return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
-                );
-              }
-              return (
-                <UploadScreen
-                  {...props}
-                  createAnalysisUseCase={createAnalysisUseCase}
-                  getReferenceRangeUseCase={getReferenceRangeUseCase}
-                />
-              );
-            }}
-          </UploadStackNavigator.Screen>
+      const UploadStackComponent = (): React.ReactElement => {
+        const { t } = useLanguage();
 
-          <UploadStackNavigator.Screen
-            name="AIImportScreen"
-            options={{
-              headerTitle: "Import par IA",
-              headerRight: () => <SettingsButton />,
-            }}
-          >
-            {(
-              props: StackScreenProps<UploadStackParamList, "AIImportScreen">
-            ) => {
-              if (!getReferenceRangeUseCase) {
+        return (
+          <UploadStackNavigator.Navigator screenOptions={defaultStackOptions}>
+            <UploadStackNavigator.Screen
+              name="UploadScreen"
+              options={{
+                headerTitle: () => <HemeaLogo />,
+                headerRight: () => <SettingsButton />,
+              }}
+            >
+              {(
+                props: StackScreenProps<UploadStackParamList, "UploadScreen">
+              ) => {
+                if (!createAnalysisUseCase || !getReferenceRangeUseCase) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
                 return (
-                  <ErrorView errorMessage="Application is not properly initialized" />
+                  <UploadScreen
+                    {...props}
+                    createAnalysisUseCase={createAnalysisUseCase}
+                    getReferenceRangeUseCase={getReferenceRangeUseCase}
+                  />
                 );
-              }
-              return (
-                <AIImportScreen
-                  {...props}
-                  analyzePdfUseCase={analyzePdfUseCase}
-                  getReferenceRangeUseCase={getReferenceRangeUseCase}
-                  modelSource={modelSource}
-                />
-              );
-            }}
-          </UploadStackNavigator.Screen>
-        </UploadStackNavigator.Navigator>
-      );
+              }}
+            </UploadStackNavigator.Screen>
+
+            <UploadStackNavigator.Screen
+              name="AIImportScreen"
+              options={{
+                headerTitle: t.titles.aiImport,
+                headerRight: () => <SettingsButton />,
+              }}
+            >
+              {(
+                props: StackScreenProps<UploadStackParamList, "AIImportScreen">
+              ) => {
+                if (!getReferenceRangeUseCase) {
+                  return <ErrorView errorMessage={t.common.notInitialized} />;
+                }
+                return (
+                  <AIImportScreen
+                    {...props}
+                    analyzePdfUseCase={analyzePdfUseCase}
+                    getReferenceRangeUseCase={getReferenceRangeUseCase}
+                    modelSource={modelSource}
+                  />
+                );
+              }}
+            </UploadStackNavigator.Screen>
+          </UploadStackNavigator.Navigator>
+        );
+      };
       UploadStackComponent.displayName = "UploadStackComponent";
       return UploadStackComponent;
     }, [analyzePdfUseCase, createAnalysisUseCase, getReferenceRangeUseCase]);

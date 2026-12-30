@@ -116,8 +116,13 @@ describe("OnDeviceOcrService", () => {
     // hors liste : conservé en avertissement, pas stocké
     expect(result["rdw"]).toBeUndefined();
     expect(result.warnings).toEqual([
-      'Protéine C Reactive: value "< 5" read with a comparator, stored as 5 — please verify',
-      "Out of list: rdw = 12,5 % (not stored)",
+      {
+        code: "comparator",
+        labKey: "Protéine C Reactive",
+        rawValue: "< 5",
+        value: 5,
+      },
+      { code: "outOfList", name: "rdw", printed: "12,5 %" },
     ]);
     expect(result.doubtfulKeys).toEqual(["Protéine C Reactive"]);
   });
@@ -154,7 +159,7 @@ describe("OnDeviceOcrService", () => {
     // Then
     expect(result.extractedDate).toEqual(today);
     expect(result.warnings).toEqual([
-      "No collection date read on the document: today's date is prefilled — please verify",
+      { code: "missingDate" },
     ]);
   });
 
@@ -169,7 +174,10 @@ describe("OnDeviceOcrService", () => {
 
     // Then
     expect(result.extractedDate).toEqual(today);
-    expect(result.warnings?.[0]).toContain("could not be read");
+    expect(result.warnings?.[0]).toEqual({
+      code: "unreadableDate",
+      rawDate: "99/99/9999",
+    });
   });
 
   it("lists the categories without any extracted value", async () => {

@@ -28,7 +28,7 @@ jest.mock("../../../components/AnalysisEditModal", () => {
     AnalysisEditModal: (props: {
       title: string;
       analysis: unknown;
-      warnings: string[];
+      warnings: unknown[];
       doubtfulKeys: string[];
       onSave: (analysis: unknown) => Promise<void>;
       onSaved?: (analysis: unknown) => void;
@@ -72,7 +72,7 @@ const makePendingImport = (): PendingAnalysis => ({
   },
   doubtfulKeys: ["Protéine C Reactive"],
   warnings: [
-    "No collection date read on the document: today's date is prefilled — please verify",
+    { code: "missingDate" },
   ],
 });
 

@@ -16,6 +16,7 @@ import {
   OnePassPageResult,
   OnePassSlotResult,
 } from "../../ports/services/OnePassEngine";
+import type { ImportWarning } from "../entities/ImportWarning";
 import { LAB_VALUE_UNITS } from "../../config/LabConfig";
 import {
   ONE_PASS_ANALYTE_TO_LAB_KEY,
@@ -46,7 +47,7 @@ export interface FusedOnePassResult {
   /** Date du prélèvement brute (première page qui en porte une), non parsée. */
   documentDate: string | null;
   doubtfulKeys: string[];
-  warnings: string[];
+  warnings: ImportWarning[];
 }
 
 const MICRO_SIGN = "µ"; // µ
@@ -174,13 +175,13 @@ const round6 = (value: number): number => Math.round(value * 1e6) / 1e6;
 
 type SlotOutcome =
   | { kind: "empty" }
-  | { kind: "unmapped"; warning: string }
-  | { kind: "skipped"; warning: string }
+  | { kind: "unmapped"; warning: ImportWarning }
+  | { kind: "skipped"; warning: ImportWarning }
   | {
       kind: "entry";
       entry: NormalizedEntry;
       doubtful: boolean;
-      warning: string | null;
+      warnings: ImportWarning[];
     };
 
 function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
@@ -193,11 +194,11 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
   }
 
   if (!labKey) {
-    const label = slot.name || slot.analyteId || "?";
+    const name = slot.name || slot.analyteId || "?";
     const printed = `${slot.value} ${slot.unit}`.trim();
     return {
       kind: "unmapped",
-      warning: `Out of list: ${label} = ${printed} (not stored)`,
+      warning: { code: "outOfList", name, printed },
     };
   }
 
@@ -205,7 +206,7 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
   if (parsed.value === null) {
     return {
       kind: "skipped",
-      warning: `${labKey}: value "${slot.value}" could not be read, not stored`,
+      warning: { code: "unreadableValue", labKey, rawValue: slot.value },
     };
   }
 
@@ -213,18 +214,23 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
   let factor = 1;
   let unit = appUnit;
   let doubtful = false;
-  let warning: string | null = null;
+  const warnings: ImportWarning[] = [];
 
   const rawUnit = slot.unit.trim();
   if (rawUnit === "") {
     doubtful = true;
-    warning = `${labKey}: no unit printed, assumed ${appUnit} — please verify`;
+    warnings.push({ code: "missingUnit", labKey, unit: appUnit });
   } else {
     const conversion = convertToAppUnit(labKey, rawUnit);
     if (!conversion) {
       return {
         kind: "skipped",
-        warning: `${labKey}: unit "${rawUnit}" cannot be converted to ${appUnit}, value not stored`,
+        warning: {
+          code: "unconvertibleUnit",
+          labKey,
+          rawUnit,
+          unit: appUnit,
+        },
       };
     }
     factor = conversion.factor;
@@ -234,8 +240,12 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
   const value = round6(parsed.value * factor);
   if (parsed.comparator) {
     doubtful = true;
-    const comparatorWarning = `${labKey}: value "${slot.value}" read with a comparator, stored as ${value} — please verify`;
-    warning = warning ? `${warning} ; ${comparatorWarning}` : comparatorWarning;
+    warnings.push({
+      code: "comparator",
+      labKey,
+      rawValue: slot.value,
+      value,
+    });
   }
 
   return {
@@ -249,7 +259,7 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
       rawUnit: slot.unit,
     },
     doubtful,
-    warning,
+    warnings,
   };
 }
 
@@ -265,7 +275,7 @@ export function fuseOnePassPages(
   const entries: NormalizedEntry[] = [];
   const seen = new Map<string, NormalizedEntry>();
   const doubtful = new Set<string>();
-  const warnings: string[] = [];
+  const warnings: ImportWarning[] = [];
   let documentDate: string | null = null;
 
   for (const page of pages) {
@@ -287,9 +297,12 @@ export function fuseOnePassPages(
           existing.rawValue !== entry.rawValue ||
           existing.rawUnit !== entry.rawUnit
         ) {
-          warnings.push(
-            `${entry.labKey}: conflicting values across pages ("${existing.rawValue} ${existing.rawUnit}" then "${entry.rawValue} ${entry.rawUnit}"), first kept — please verify`
-          );
+          warnings.push({
+            code: "conflict",
+            labKey: entry.labKey,
+            first: `${existing.rawValue} ${existing.rawUnit}`,
+            second: `${entry.rawValue} ${entry.rawUnit}`,
+          });
           doubtful.add(entry.labKey);
         }
         continue;
@@ -298,7 +311,7 @@ export function fuseOnePassPages(
       seen.set(entry.labKey, entry);
       entries.push(entry);
       if (outcome.doubtful) doubtful.add(entry.labKey);
-      if (outcome.warning) warnings.push(outcome.warning);
+      warnings.push(...outcome.warnings);
     }
   }
 

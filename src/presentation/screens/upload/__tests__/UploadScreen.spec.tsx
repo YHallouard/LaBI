@@ -50,8 +50,8 @@ describe("UploadScreen (choice page)", () => {
     );
 
     // Then
-    expect(getByText("Import par IA")).toBeTruthy();
-    expect(getByText("Import manuel")).toBeTruthy();
+    expect(getByText("AI import")).toBeTruthy();
+    expect(getByText("Manual import")).toBeTruthy();
   });
 
   it("navigates to AIImportScreen when AI card is pressed", () => {
@@ -68,7 +68,7 @@ describe("UploadScreen (choice page)", () => {
     );
 
     // When
-    fireEvent.press(getByText("Import par IA"));
+    fireEvent.press(getByText("AI import"));
 
     // Then
     expect(navigation.navigate).toHaveBeenCalledWith("AIImportScreen");
@@ -90,7 +90,7 @@ describe("UploadScreen (choice page)", () => {
     expect(queryByTestId("mock-modal")).toBeNull();
 
     // When
-    fireEvent.press(getByText("Import manuel"));
+    fireEvent.press(getByText("Manual import"));
 
     // Then
     await waitFor(() => {

@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "L'accès à vos photos permet de choisir une photo de profil ou la photo d'un compte rendu.",
+    "NSLocalNetworkUsageDescription": "Héméa utilise le réseau local pour synchroniser les données entre vos appareils."
+  }
+}

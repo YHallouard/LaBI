@@ -10,6 +10,7 @@ export type HomeStackParamList = {
   DatabaseSettingsScreen: undefined;
   ProfileScreen: undefined;
   SyncScreen: undefined;
+  LanguageSettingsScreen: undefined;
 };
 
 export type ChartStackParamList = {

@@ -18,6 +18,7 @@ import { useTabBarState } from "../contexts/TabBarContext";
 import { TabBarAccessory } from "./TabBarAccessory";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface } from "./glass/GlassSurface";
+import { useLanguage } from "../i18n";
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
@@ -190,6 +191,8 @@ export const TabLayout: React.FC<TabBarProps> = ({
   uploadStack,
   chartStack,
 }) => {
+  const { t } = useLanguage();
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -198,9 +201,21 @@ export const TabLayout: React.FC<TabBarProps> = ({
       sceneContainerStyle={{ backgroundColor: "transparent" }}
       tabBar={(props) => <TabBar {...props} />}
     >
-      <Tab.Screen name="Home" component={homeStack} />
-      <Tab.Screen name="Upload" component={uploadStack} />
-      <Tab.Screen name="Charts" component={chartStack} />
+      <Tab.Screen
+        name="Home"
+        component={homeStack}
+        options={{ title: t.tabs.home }}
+      />
+      <Tab.Screen
+        name="Upload"
+        component={uploadStack}
+        options={{ title: t.tabs.upload }}
+      />
+      <Tab.Screen
+        name="Charts"
+        component={chartStack}
+        options={{ title: t.tabs.charts }}
+      />
     </Tab.Navigator>
   );
 };

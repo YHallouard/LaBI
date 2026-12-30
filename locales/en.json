@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to allow you to select and upload a profile picture for your health profile.",
+    "NSLocalNetworkUsageDescription": "Héméa uses the local network to sync data between your devices."
+  }
+}

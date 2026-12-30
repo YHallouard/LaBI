@@ -6,8 +6,12 @@ import {
 } from "../../domain/entities/BiologicalAnalysis";
 import { colorPalette } from "../../config/themes";
 import { Ionicons } from "@expo/vector-icons";
-import { LAB_VALUE_DEFAULT_RANGES, LAB_VALUE_KEYS } from "../../config/LabConfig";
+import {
+  LAB_VALUE_DEFAULT_RANGES,
+  LAB_VALUE_KEYS,
+} from "../../config/LabConfig";
 import { GlassCard } from "./glass/GlassCard";
+import { useLanguage } from "../i18n";
 
 type AnalysisCardProps = {
   analysis: BiologicalAnalysis;
@@ -18,19 +22,25 @@ export const AnalysisCard: React.FC<AnalysisCardProps> = ({
   analysis,
   onPress,
 }) => {
+  const { t } = useLanguage();
+
   const handlePress = () => {
     if (onPress) {
       onPress(analysis);
     }
   };
 
-  const formattedDate = formatAnalysisDate(analysis.date);
+  const formattedDate = analysis.date.toLocaleDateString(t.locale);
   const outOfRangeCount = countOutOfRangeValues(analysis);
   const indicatorColor = getIndicatorColor(outOfRangeCount);
   const indicatorIcon = getIndicatorIcon(outOfRangeCount);
 
   return (
-    <TouchableOpacity onPress={handlePress} disabled={!onPress} activeOpacity={0.8}>
+    <TouchableOpacity
+      onPress={handlePress}
+      disabled={!onPress}
+      activeOpacity={0.8}
+    >
       <GlassCard style={styles.card}>
         <View style={styles.content}>
           <Text style={styles.date}>{formattedDate}</Text>
@@ -46,10 +56,6 @@ export const AnalysisCard: React.FC<AnalysisCardProps> = ({
   );
 };
 
-const formatAnalysisDate = (date: Date): string => {
-  return date.toLocaleDateString("fr-FR");
-};
-
 const countOutOfRangeValues = (analysis: BiologicalAnalysis): number => {
   return Object.entries(analysis).reduce((count, [key, value]) => {
     if (
@@ -59,8 +65,9 @@ const countOutOfRangeValues = (analysis: BiologicalAnalysis): number => {
       LAB_VALUE_KEYS.includes(key)
     ) {
       const labValue = value as LabValue;
-      const range = LAB_VALUE_DEFAULT_RANGES[key as keyof typeof LAB_VALUE_DEFAULT_RANGES];
-      
+      const range =
+        LAB_VALUE_DEFAULT_RANGES[key as keyof typeof LAB_VALUE_DEFAULT_RANGES];
+
       if (
         labValue.value !== null &&
         labValue.value !== undefined &&

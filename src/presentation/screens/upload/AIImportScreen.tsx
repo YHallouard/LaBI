@@ -24,6 +24,7 @@ import {
   AnalysisStep,
 } from "../../hooks/useAnalysisProgress";
 import { ModelSource } from "../../../ports/services/ModelSource";
+import { useLanguage } from "../../i18n";
 
 type AIImportScreenProps = {
   navigation: StackNavigationProp<UploadStackParamList, "AIImportScreen">;
@@ -51,6 +52,8 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
   getReferenceRangeUseCase,
   modelSource,
 }) => {
+  const { t } = useLanguage();
+
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [pendingImport, setPendingImport] = useState<PendingAnalysis | null>(
@@ -115,23 +118,20 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
 
   const handleImportSaved = (): void => {
     setPendingImport(null);
-    setSuccessMessage("Analysis extracted and saved successfully");
+    setSuccessMessage(t.upload.saved);
     setTimeout(() => setSuccessMessage(null), 5000);
   };
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
   /* eslint-disable @typescript-eslint/no-unused-vars */
   const handleDocumentProcessingError = (err: any): void => {
-    Alert.alert("Error", "Failed to read the document. Please check the logs.");
+    Alert.alert(t.common.error, t.upload.readError);
   };
 
   return (
     <ScreenLayout scrollable={false}>
       <View style={styles.contentWrapper}>
-        <Text style={styles.description}>
-          Choose a PDF or a photo of your lab report. It is read on your device
-          and never sent anywhere; you verify the values before saving.
-        </Text>
+        <Text style={styles.description}>{t.upload.description}</Text>
 
         {successMessage && (
           <View style={styles.successContainer}>
@@ -141,10 +141,7 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
 
         {hasModel === false && (
           <View style={styles.modelContainer}>
-            <Text style={styles.modelText}>
-              The reading model is not included in this version yet. You can
-              enter your results manually.
-            </Text>
+            <Text style={styles.modelText}>{t.upload.noModel}</Text>
           </View>
         )}
 
@@ -160,7 +157,7 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
               style={styles.buttonSpinner}
             />
           ) : (
-            <Text style={styles.uploadButtonText}>Select a PDF</Text>
+            <Text style={styles.uploadButtonText}>{t.upload.selectPdf}</Text>
           )}
         </TouchableOpacity>
 
@@ -169,7 +166,7 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
           onPress={() => pickAndProcess(selectPhoto)}
           disabled={!canImport}
         >
-          <Text style={styles.uploadButtonText}>Choose a photo</Text>
+          <Text style={styles.uploadButtonText}>{t.upload.choosePhoto}</Text>
         </TouchableOpacity>
 
         {isAnalyzing && steps.length > 0 && (
@@ -181,7 +178,7 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
         <AnalysisEditModal
           visible={true}
           analysis={pendingImport.analysis}
-          title="Verify import"
+          title={t.upload.verifyTitle}
           getReferenceRangeUseCase={getReferenceRangeUseCase}
           doubtfulKeys={pendingImport.doubtfulKeys}
           warnings={pendingImport.warnings}
@@ -196,31 +193,35 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
   );
 };
 
-const ProcessingStepsIndicator = ({ steps }: { steps: AnalysisStep[] }) => (
-  <View style={styles.processingStepsContainer}>
-    {steps.map(({ label, status }) => (
-      <View key={label} style={styles.processingStepRow}>
-        {status === "completed" ? (
-          <Ionicons name="checkmark-circle" size={24} color="#00d97e" />
-        ) : status === "failed" ? (
-          <Ionicons name="alert-circle" size={24} color="#e63757" />
-        ) : (
-          <ActivityIndicator size="small" color="#2c7be5" />
-        )}
-        <Text
-          style={[
-            styles.processingStepText,
-            status === "completed" && styles.completedStepText,
-            status === "in_progress" && styles.activeStepText,
-            status === "failed" && styles.failedStepText,
-          ]}
-        >
-          {label}
-        </Text>
-      </View>
-    ))}
-  </View>
-);
+const ProcessingStepsIndicator = ({ steps }: { steps: AnalysisStep[] }) => {
+  const { t } = useLanguage();
+
+  return (
+    <View style={styles.processingStepsContainer}>
+      {steps.map(({ label, status }) => (
+        <View key={label} style={styles.processingStepRow}>
+          {status === "completed" ? (
+            <Ionicons name="checkmark-circle" size={24} color="#00d97e" />
+          ) : status === "failed" ? (
+            <Ionicons name="alert-circle" size={24} color="#e63757" />
+          ) : (
+            <ActivityIndicator size="small" color="#2c7be5" />
+          )}
+          <Text
+            style={[
+              styles.processingStepText,
+              status === "completed" && styles.completedStepText,
+              status === "in_progress" && styles.activeStepText,
+              status === "failed" && styles.failedStepText,
+            ]}
+          >
+            {t.status(label)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   contentWrapper: {

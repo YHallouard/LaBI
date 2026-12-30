@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { colorPalette, glass } from "../../config/themes";
+import { useLanguage } from "../i18n";
 
 interface SearchBarProps {
   value: string;
@@ -26,10 +27,11 @@ interface SearchBarProps {
 export const SearchBar: React.FC<SearchBarProps> = ({
   value,
   onChangeText,
-  placeholder = "Rechercher...",
+  placeholder,
   autoFocus = false,
   style,
 }) => {
+  const { t } = useLanguage();
   const inputRef = useRef<TextInput>(null);
   const focused = useSharedValue(0);
   const clearOpacity = useSharedValue(0);
@@ -86,7 +88,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           <TextInput
             ref={inputRef}
             style={styles.input}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t.common.search}
             placeholderTextColor={colorPalette.neutral.light}
             value={value}
             onChangeText={handleChangeText}

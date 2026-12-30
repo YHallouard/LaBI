@@ -25,12 +25,15 @@ import { RetrieveUserProfileUseCase } from "../../../domain/usecases/RetrieveUse
 import { ProfileService } from "../../../domain/services/ProfileService";
 import { RepositoryFactory } from "../../../infrastructure/repositories/RepositoryFactory";
 import { getDatabaseStorage } from "../../../infrastructure/database/DatabaseInitializer";
+import { useLanguage } from "../../i18n";
 
 type SyncScreenProps = {
   navigation: StackNavigationProp<HomeStackParamList, "SyncScreen">;
 };
 
 export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
+  const { t } = useLanguage();
+
   const [syncRole, setSyncRole] = useState<SyncRole | null>(null);
   const [syncUseCase, setSyncUseCase] = useState<SyncDevicesUseCase | null>(
     null
@@ -101,7 +104,7 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
         setSyncUseCase(useCase);
       } catch (error) {
         console.error("Error initializing sync:", error);
-        Alert.alert("Error", `Failed to initialize sync: ${error}`);
+        Alert.alert(t.common.error, t.sync.initError(String(error)));
       }
     };
 
@@ -148,7 +151,7 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
       }
     } catch (error) {
       console.error("[SyncScreen] Error starting as sender:", error);
-      Alert.alert("Error", `Failed to start as sender: ${error}`);
+      Alert.alert(t.common.error, t.sync.senderError(String(error)));
     }
   };
 
@@ -167,7 +170,7 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
       }
     } catch (error) {
       console.error("[SyncScreen] Error starting as receiver:", error);
-      Alert.alert("Error", `Failed to start as receiver: ${error}`);
+      Alert.alert(t.common.error, t.sync.receiverError(String(error)));
     }
   };
 
@@ -179,11 +182,11 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
       const connected = await syncUseCase.connectToDevice(deviceId);
       console.log("[SyncScreen] Connection result:", connected);
       if (!connected) {
-        Alert.alert("Error", "Failed to connect to device");
+        Alert.alert(t.common.error, t.sync.connectError);
       }
     } catch (error) {
       console.error("[SyncScreen] Error connecting to device:", error);
-      Alert.alert("Error", `Failed to connect: ${error}`);
+      Alert.alert(t.common.error, t.sync.connectErrorDetail(String(error)));
     }
   };
 
@@ -196,7 +199,7 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
       console.log("[SyncScreen] Sync process completed");
     } catch (error) {
       console.error("[SyncScreen] Error starting sync:", error);
-      Alert.alert("Error", `Failed to start sync: ${error}`);
+      Alert.alert(t.common.error, t.sync.startError(String(error)));
     }
   };
 
@@ -211,7 +214,7 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
         progress: 0,
       });
     } catch (error) {
-      Alert.alert("Error", `Failed to stop sync: ${error}`);
+      Alert.alert(t.common.error, t.sync.stopError(String(error)));
     }
   };
 
@@ -219,11 +222,9 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
     const isAndroid = Platform.OS === "android";
     return (
       <View style={styles.roleSelection}>
-        <Text style={styles.roleHeading}>Choose Sync Mode</Text>
+        <Text style={styles.roleHeading}>{t.sync.chooseMode}</Text>
         <Text style={styles.roleDescription}>
-          {isAndroid
-            ? "Export your data as a file to share, or import a file received from another device"
-            : "Select the role for this device in the sync operation"}
+          {isAndroid ? t.sync.chooseModeFile : t.sync.chooseModeDevice}
         </Text>
 
         <TouchableOpacity style={styles.roleButton} onPress={startAsSender}>
@@ -234,12 +235,10 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
           />
           <View style={styles.roleTextContainer}>
             <Text style={styles.roleButtonTitle}>
-              {isAndroid ? "Export Data" : "Send Data"}
+              {isAndroid ? t.sync.export : t.sync.send}
             </Text>
             <Text style={styles.roleButtonDescription}>
-              {isAndroid
-                ? "Save your data as a file and share it via the share sheet"
-                : "Share your device's data with another device"}
+              {isAndroid ? t.sync.exportHint : t.sync.sendHint}
             </Text>
           </View>
         </TouchableOpacity>
@@ -252,12 +251,10 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
           />
           <View style={styles.roleTextContainer}>
             <Text style={styles.roleButtonTitle}>
-              {isAndroid ? "Import Data" : "Receive Data"}
+              {isAndroid ? t.sync.import : t.sync.receive}
             </Text>
             <Text style={styles.roleButtonDescription}>
-              {isAndroid
-                ? "Select a previously exported file to restore data (will replace current data)"
-                : "Get data from another device (will replace current data)"}
+              {isAndroid ? t.sync.importHint : t.sync.receiveHint}
             </Text>
           </View>
         </TouchableOpacity>
@@ -287,10 +284,10 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
 
   const renderDeviceList = () => (
     <View style={styles.deviceListContainer}>
-      <Text style={styles.sectionTitle}>Available Devices</Text>
+      <Text style={styles.sectionTitle}>{t.sync.devices}</Text>
       {discoveredDevices.length === 0 ? (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyStateText}>Searching for devices...</Text>
+          <Text style={styles.emptyStateText}>{t.sync.searching}</Text>
           <ActivityIndicator color={colorPalette.primary.main} />
         </View>
       ) : (
@@ -299,23 +296,20 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
         </View>
       )}
       <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-        <Text style={styles.cancelButtonText}>Cancel</Text>
+        <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
       </TouchableOpacity>
     </View>
   );
 
   const renderSenderWaiting = () => (
     <View style={styles.waitingContainer}>
-      <Text style={styles.sectionTitle}>Waiting for Receiver</Text>
+      <Text style={styles.sectionTitle}>{t.sync.waitingReceiver}</Text>
       <View style={styles.statusContainer}>
         <ActivityIndicator size="large" color={colorPalette.primary.main} />
-        <Text style={styles.statusText}>
-          This device is ready to send data. Waiting for a receiver to
-          connect...
-        </Text>
+        <Text style={styles.statusText}>{t.sync.waitingReceiverText}</Text>
       </View>
       <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-        <Text style={styles.cancelButtonText}>Cancel</Text>
+        <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -335,22 +329,20 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
 
     const getTransferMessage = () => {
       if (isCompleted) {
-        return syncRole === SyncRole.RECEIVER
-          ? "Data received successfully!"
-          : "Data sent successfully!";
+        return syncRole === SyncRole.RECEIVER ? t.sync.received : t.sync.sent;
       }
-      if (isError) return "Sync failed";
-      if (syncRole === SyncRole.RECEIVER) return "Receiving data...";
-      return "Sending data...";
+      if (isError) return t.sync.failed;
+      if (syncRole === SyncRole.RECEIVER) return t.sync.receiving;
+      return t.sync.sending;
     };
 
     return (
       <View style={styles.progressContainer}>
         <Text style={styles.sectionTitle}>
           {isCompleted
-            ? "Sync Complete"
+            ? t.sync.completeTitle
             : isError
-            ? "Sync Error"
+            ? t.sync.errorTitle
             : getTransferMessage()}
         </Text>
 
@@ -381,7 +373,8 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
           </View>
 
           <Text style={styles.progressText}>
-            {syncProgress.message || `${syncProgress.progress}% complete`}
+            {(syncProgress.message && t.status(syncProgress.message)) ||
+              t.sync.percent(syncProgress.progress)}
           </Text>
         </View>
 
@@ -391,12 +384,12 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
             onPress={() => navigation.goBack()}
           >
             <Text style={styles.doneButtonText}>
-              {isCompleted ? "Done" : "Close"}
+              {isCompleted ? t.common.done : t.common.close}
             </Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -409,7 +402,7 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
         // Receiver just waits for data with animation
         return (
           <View style={styles.connectedContainer}>
-            <Text style={styles.sectionTitle}>Waiting for Data</Text>
+            <Text style={styles.sectionTitle}>{t.sync.waitingData}</Text>
             <View style={styles.statusContainer}>
               <View style={styles.dataWaitingAnimation}>
                 <Ionicons
@@ -423,12 +416,10 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
                   style={styles.waitingSpinner}
                 />
               </View>
-              <Text style={styles.connectedText}>
-                Connected! Waiting for the sender to start transferring data...
-              </Text>
+              <Text style={styles.connectedText}>{t.sync.waitingDataText}</Text>
             </View>
             <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
             </TouchableOpacity>
           </View>
         );
@@ -436,15 +427,13 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
         // Sender needs to manually start sync
         return (
           <View style={styles.connectedContainer}>
-            <Text style={styles.sectionTitle}>Ready to Sync</Text>
-            <Text style={styles.connectedText}>
-              Receiver connected and ready to receive your data
-            </Text>
+            <Text style={styles.sectionTitle}>{t.sync.ready}</Text>
+            <Text style={styles.connectedText}>{t.sync.readyText}</Text>
             <TouchableOpacity style={styles.syncButton} onPress={startSync}>
-              <Text style={styles.syncButtonText}>Start Sync</Text>
+              <Text style={styles.syncButtonText}>{t.sync.start}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
             </TouchableOpacity>
           </View>
         );

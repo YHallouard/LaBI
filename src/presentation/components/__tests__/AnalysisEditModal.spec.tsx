@@ -1,4 +1,5 @@
 import React from "react";
+import { en } from "../../i18n/en";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { AnalysisEditModal } from "../AnalysisEditModal";
 import { BiologicalAnalysis } from "../../../domain/entities/BiologicalAnalysis";
@@ -189,7 +190,7 @@ describe("AnalysisEditModal", () => {
       const { getByText } = renderAnalysisEditModal();
 
       Object.keys(LAB_VALUE_CATEGORIES).forEach((category) => {
-        expect(getByText(category)).toBeTruthy();
+        expect(getByText(en.lab.category(category))).toBeTruthy();
       });
     });
   });
@@ -237,7 +238,7 @@ describe("AnalysisEditModal", () => {
       const hemoglobinItem = getByTestId("item-0-1");
       expect(hemoglobinItem).toBeTruthy();
 
-      expect(getByText("Hémoglobine")).toBeTruthy();
+      expect(getByText("Hemoglobin")).toBeTruthy();
     });
 
     test("should render switches for metric activation", () => {
@@ -379,7 +380,7 @@ describe("AnalysisEditModal", () => {
       expect(glucoseItem).toBeTruthy();
 
       // Should show "Non disponible" text instead of input fields
-      const nonDisponibleTexts = getAllByText("Non disponible");
+      const nonDisponibleTexts = getAllByText("Not available");
       expect(nonDisponibleTexts.length).toBeGreaterThan(0);
     });
 
@@ -455,7 +456,7 @@ describe("AnalysisEditModal", () => {
       const { getByTestId, getAllByText } = renderAnalysisEditModal();
 
       const glucoseItem = getByTestId("item-3-0");
-      const nonDisponibleTexts = getAllByText("Non disponible");
+      const nonDisponibleTexts = getAllByText("Not available");
       expect(nonDisponibleTexts.length).toBeGreaterThan(0);
     });
 
@@ -589,7 +590,7 @@ describe("AnalysisEditModal", () => {
       const { getByText } = renderAnalysisEditModal();
 
       Object.keys(LAB_VALUE_CATEGORIES).forEach((category) => {
-        const header = getByText(category);
+        const header = getByText(en.lab.category(category));
         expect(header).toBeTruthy();
       });
     });
@@ -1040,14 +1041,14 @@ describe("AnalysisEditModal", () => {
       // Given / When
       const { getByText } = renderAnalysisEditModal({
         warnings: [
-          "No collection date read on the document",
-          "Out of list: rdw = 12,5 % (not stored)",
+          { code: "missingDate" },
+          { code: "outOfList", name: "rdw", printed: "12,5 %" },
         ],
       });
 
       // Then
       expect(getByText("Please verify before saving")).toBeTruthy();
-      expect(getByText("No collection date read on the document")).toBeTruthy();
+      expect(getByText(/^No collection date read/)).toBeTruthy();
       expect(getByText("Out of list: rdw = 12,5 % (not stored)")).toBeTruthy();
     });
 

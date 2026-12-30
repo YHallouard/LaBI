@@ -9,8 +9,11 @@ import {
 import { ScreenLayout } from "../../components/ScreenLayout";
 import { Ionicons } from "@expo/vector-icons";
 import { colorPalette } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 export const HelpCenterScreen: React.FC = () => {
+  const { t } = useLanguage();
+
   const handleEmailPress = () => {
     Linking.openURL("mailto:hemea@gmail.com");
   };
@@ -25,12 +28,9 @@ export const HelpCenterScreen: React.FC = () => {
           style={styles.icon}
         />
 
-        <Text style={styles.title}>Need Help?</Text>
+        <Text style={styles.title}>{t.help.title}</Text>
 
-        <Text style={styles.description}>
-          If you have any questions or issues with the app, please feel free to
-          contact our support team.
-        </Text>
+        <Text style={styles.description}>{t.help.description}</Text>
 
         <TouchableOpacity
           style={styles.emailContainer}
@@ -45,9 +45,7 @@ export const HelpCenterScreen: React.FC = () => {
           <Text style={styles.emailText}>contact.hemea@gmail.com</Text>
         </TouchableOpacity>
 
-        <Text style={styles.responseText}>
-          We&apos;ll get back to you as soon as possible.
-        </Text>
+        <Text style={styles.responseText}>{t.help.answer}</Text>
       </View>
     </ScreenLayout>
   );

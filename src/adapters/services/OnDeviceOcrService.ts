@@ -137,8 +137,8 @@ export class OnDeviceOcrService implements OcrService {
       extractedDate = this.now();
       warnings.push(
         fused.documentDate
-          ? `Collection date "${fused.documentDate}" could not be read: today's date is prefilled — please verify`
-          : "No collection date read on the document: today's date is prefilled — please verify"
+          ? { code: "unreadableDate", rawDate: fused.documentDate }
+          : { code: "missingDate" }
       );
     }
 

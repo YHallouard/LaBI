@@ -46,6 +46,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ZoomInWrapper } from "../../components/ZoomInWrapper";
 import { useScrollAwareHeader } from "../../components/AppHeader";
 import { GlassSurface } from "../../components/glass/GlassSurface";
+import { useLanguage } from "../../i18n";
 
 type HomeScreenProps = {
   navigation: StackNavigationProp<HomeStackParamList, "HomeScreen">;
@@ -72,6 +73,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   retrieveUserProfileUseCase,
   getUserAgeUseCase,
 }) => {
+  const { t } = useLanguage();
+
   const scrollY = useSharedValue(0);
   const [screenWidth, setScreenWidth] = useState(
     Dimensions.get("window").width
@@ -352,16 +355,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       <Text style={styles.profileName}>
                         {userProfile.firstName} {userProfile.lastName}
                       </Text>
-                      <Text style={styles.profileDetails}>{userAge} ans</Text>
                       <Text style={styles.profileDetails}>
-                        {analyses.length} Analyses enregistrées
+                        {t.home.age(userAge)}
+                      </Text>
+                      <Text style={styles.profileDetails}>
+                        {t.home.analysisCount(analyses.length)}
                       </Text>
                     </View>
                   </View>
                 ) : null}
-                <Text style={styles.SectionTitle}>
-                  Indice d&apos;Équilibre Biologique
-                </Text>
+                <Text style={styles.SectionTitle}>{t.home.indexTitle}</Text>
                 {healthMagnitudeData.length > 1 && (
                   <View style={styles.healthMagnitudeContainer}>
                     <HealthMagnitudeChart
@@ -371,14 +374,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </View>
                 )}
                 <Text style={styles.textBubble}>
-                  * L&apos;IEB représente l&apos;état global de vos analyses.
-                  Restez
+                  {t.home.indexBefore}
                   <Text style={{ fontWeight: "bold" }}>
                     {" "}
-                    en dessous de 0.5{" "}
+                    {t.home.indexThreshold}{" "}
                   </Text>
-                  pour être dans la zone normale. Plus l&apos;indice est bas,
-                  plus vos résultats sont équilibrés.
+                  {t.home.indexAfter}
                 </Text>
 
                 <TouchableOpacity
@@ -393,7 +394,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     />
                   </View>
                   <Text style={styles.allAnalysesDataButtonText}>
-                    Afficher toutes les Analyses
+                    {t.home.showAll}
                   </Text>
                   <Ionicons
                     name="chevron-forward"
@@ -403,9 +404,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </TouchableOpacity>
 
                 <View style={styles.pinnedSection}>
-                  <Text style={styles.pinnedSectionTitle}>📌 Épinglés</Text>
+                  <Text style={styles.pinnedSectionTitle}>{t.home.pinned}</Text>
                   <TouchableOpacity onPress={() => setModalVisible(true)}>
-                    <Text style={styles.editButtonText}>Modifier</Text>
+                    <Text style={styles.editButtonText}>{t.common.edit}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -445,11 +446,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           color={colorPalette.neutral.light}
                         />
                         <Text style={styles.emptyStateText}>
-                          No Recent Data
+                          {t.home.noRecentData}
                         </Text>
                         <Text style={styles.emptyStateSubText}>
-                          No data available for the last 3 years for your pinned
-                          items.
+                          {t.home.noRecentDataHint}
                         </Text>
                       </View>
                     );
@@ -462,10 +462,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         size={48}
                         color={colorPalette.neutral.light}
                       />
-                      <Text style={styles.emptyStateText}>No Pinned Items</Text>
+                      <Text style={styles.emptyStateText}>
+                        {t.home.noPinned}
+                      </Text>
                       <Text style={styles.emptyStateSubText}>
-                        Click &quot;Modifier&quot; to select analyses to display
-                        on your home screen.
+                        {t.home.noPinnedHint}
                       </Text>
                     </View>
                   );

@@ -14,6 +14,7 @@ import {
 } from "../../domain/usecases/CreateHealthMagnitudeChartsUseCase";
 import { ChartDimensions } from "../../domain/usecases/CreateLinePathUseCase";
 import { colorPalette, theme } from "../../config/themes";
+import { useLanguage } from "../i18n";
 
 interface HealthMagnitudeChartProps {
   data: HealthMagnitudeDataPoint[];
@@ -24,6 +25,8 @@ const HealthMagnitudeChart: React.FC<HealthMagnitudeChartProps> = ({
   data,
   chartDimensions,
 }) => {
+  const { t } = useLanguage();
+
   const createHealthMagnitudeChartsUseCase = useMemo(
     () => new CreateHealthMagnitudeChartsUseCase(),
     []
@@ -36,7 +39,7 @@ const HealthMagnitudeChart: React.FC<HealthMagnitudeChartProps> = ({
   if (!chartData) {
     return (
       <View style={[styles.container, styles.placeholder]}>
-        <Text>Not enough data to display chart.</Text>
+        <Text>{t.home.notEnoughData}</Text>
       </View>
     );
   }

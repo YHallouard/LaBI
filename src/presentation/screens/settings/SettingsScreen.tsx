@@ -5,6 +5,7 @@ import { HomeStackParamList } from "../../../types/navigation";
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenLayout } from "../../components/ScreenLayout";
 import { colorPalette } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 type SettingsScreenProps = {
   navigation: StackNavigationProp<HomeStackParamList, "SettingsScreen">;
@@ -25,6 +26,8 @@ type SettingItemProps = {
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   navigation,
 }) => {
+  const { t } = useLanguage();
+
   const navigateToProfile = () => navigation.navigate("ProfileScreen");
   const navigateToDeviceSync = () => navigation.navigate("SyncScreen");
   const navigateToDatabaseSettings = () =>
@@ -35,15 +38,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const navigateToAbout = () => navigation.navigate("AboutScreen");
 
   const createProfileSection = (): SettingSectionProps => ({
-    title: "Profile",
+    title: t.settings.profileSection,
     items: [
       {
-        title: "User Profile",
+        title: t.titles.profile,
         icon: "person-outline",
         onPress: navigateToProfile,
       },
       {
-        title: "Device Sync",
+        title: t.titles.sync,
         icon: "sync-outline",
         onPress: navigateToDeviceSync,
       },
@@ -51,10 +54,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   });
 
   const createConfigurationSection = (): SettingSectionProps => ({
-    title: "Configuration",
+    title: t.settings.configurationSection,
     items: [
       {
-        title: "Database Settings",
+        title: t.titles.language,
+        icon: "language-outline",
+        onPress: () => navigation.navigate("LanguageSettingsScreen"),
+      },
+      {
+        title: t.titles.database,
         icon: "server-outline",
         onPress: navigateToDatabaseSettings,
       },
@@ -62,20 +70,20 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   });
 
   const createSupportSection = (): SettingSectionProps => ({
-    title: "Support",
+    title: t.settings.supportSection,
     items: [
       {
-        title: "Help Center",
+        title: t.titles.helpCenter,
         icon: "help-circle-outline",
         onPress: navigateToHelpCenter,
       },
       {
-        title: "Privacy & Security",
+        title: t.titles.privacySecurity,
         icon: "shield-outline",
         onPress: navigateToPrivacySecurity,
       },
       {
-        title: "About",
+        title: t.titles.about,
         icon: "information-circle-outline",
         onPress: navigateToAbout,
       },

@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { colorPalette } from "../../../config/themes";
 import { useTabBarControls } from "../../contexts/TabBarContext";
+import { useLanguage } from "../../i18n";
 
 const PRIVACY_POLICY_URL =
   "https://yhallouard.github.io/LaBI/privacy-policy.html";
@@ -33,6 +34,8 @@ type PrivacyPolicyWebViewScreenProps = {
 export const PrivacyPolicyWebViewScreen: React.FC<
   PrivacyPolicyWebViewScreenProps
 > = ({ navigation }) => {
+  const { t } = useLanguage();
+
   const [isLoading, setIsLoading] = useState(true);
   const webViewRef = useRef<WebView>(null);
   const { hideTabBar, showTabBar } = useTabBarControls();
@@ -49,7 +52,7 @@ export const PrivacyPolicyWebViewScreen: React.FC<
       headerRight: () => (
         <HeaderButtons HeaderButtonComponent={IoniconsHeaderButton}>
           <Item
-            title="Open in Browser"
+            title={t.privacy.openInBrowser}
             iconName="open-outline"
             onPress={() => {
               Linking.openURL(PRIVACY_POLICY_URL);
@@ -58,7 +61,7 @@ export const PrivacyPolicyWebViewScreen: React.FC<
         </HeaderButtons>
       ),
     });
-  }, [navigation]);
+  }, [navigation, t]);
 
   return (
     <ScreenLayout>
