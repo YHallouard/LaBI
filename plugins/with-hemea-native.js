@@ -16,6 +16,16 @@ const {
 // Même version que `onnxruntime-react-native` dans package.json.
 const ORT_VERSION = require("onnxruntime-react-native/package.json").version;
 
+const IOS_ORT_PODSPEC = fs.readFileSync(
+  path.join(__dirname, "onnxruntime-c.podspec"),
+  "utf8"
+);
+if (!IOS_ORT_PODSPEC.includes(`spec.version = "${ORT_VERSION}"`)) {
+  throw new Error(
+    `plugins/onnxruntime-c.podspec doit passer à ONNX Runtime ${ORT_VERSION}`
+  );
+}
+
 const OPTIONAL_FEATURES = [
   "android.hardware.microphone",
   "android.hardware.camera",
@@ -36,12 +46,16 @@ rootProject.allprojects {
     return config;
   });
 
-/** Idem côté iOS, où le podspec ne donne aucune version. */
+/**
+ * Idem côté iOS, où le podspec ne donne aucune version. Le pod vient de
+ * `plugins/onnxruntime-c.podspec` : la version et l'empreinte y sont figées.
+ */
 const pinIosOrt = (config) =>
   withPodfile(config, (config) => {
     config.modResults.contents = config.modResults.contents.replace(
       /^target .+ do$/m,
-      (target) => `${target}\n  pod 'onnxruntime-c', '${ORT_VERSION}'`
+      (target) =>
+        `${target}\n  pod 'onnxruntime-c', :podspec => '../plugins/onnxruntime-c.podspec'`
     );
     return config;
   });
