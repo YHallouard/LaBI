@@ -27,7 +27,7 @@ propres à un écran ; son exemple est le mini-lecteur de Musique. C'est notre c
 | Accueil, liste des analyses, réglages | aucun |
 | Détail d'une analyse | Supprimer · Modifier |
 | Upload | aucun |
-| Graphiques | 1y · 3y · 5y · Max |
+| Graphiques | 1 an · 3 ans · 5 ans · Max |
 
 Un écran déclare des données, jamais des composants :
 
@@ -72,10 +72,10 @@ useTabBarAccessory(content); // { kind: "actions" | "segments", ... } mémoïsé
 - « Réduire la transparence » : surface opaque. « Réduire les animations » : pas de glissement.
 - Lisible avec les grandes tailles de texte.
 
-## À décider
+## Décidé
 
-- L'accueil doit-il avoir un bandeau, par exemple « Toutes les analyses » ? (conseil : non)
-- Les périodes doivent-elles s'afficher en français (« 1 an ») ?
+- Pas de bandeau sur l'accueil : « Toutes les analyses » est déjà dans la page.
+- Les périodes suivent la langue de l'app (« 1 an » ou « 1 yr »).
 
 ## Fini quand
 
