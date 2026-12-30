@@ -21,6 +21,7 @@ const makeSlot = (
   high: "",
   previous: "",
   previousDate: "",
+  score: 1,
   ...overrides,
 });
 
@@ -308,7 +309,7 @@ describe("fuseOnePassPages", () => {
         rawUnit: "g/dL",
       },
     ]);
-    expect(fused.doubtfulKeys).toEqual([]);
+    expect(Object.values(fused.confidence)).not.toContain("medium");
     expect(fused.warnings).toEqual([]);
   });
 
@@ -379,7 +380,7 @@ describe("fuseOnePassPages", () => {
       value: 5,
       comparator: "<",
     });
-    expect(fused.doubtfulKeys).toEqual(["Protéine C Reactive"]);
+    expect(fused.confidence["Protéine C Reactive"]).toBe("medium");
     expect(fused.warnings[0].code).toBe("comparator");
   });
 
@@ -396,7 +397,7 @@ describe("fuseOnePassPages", () => {
 
     // Then
     expect(fused.entries[0]).toMatchObject({ labKey: "TSH", unit: "mUI/L" });
-    expect(fused.doubtfulKeys).toEqual(["TSH"]);
+    expect(fused.confidence["TSH"]).toBe("medium");
     expect(fused.warnings[0].code).toBe("missingUnit");
   });
 
@@ -523,7 +524,7 @@ describe("fuseOnePassPages", () => {
     // Then
     expect(fused.entries).toHaveLength(1);
     expect(fused.entries[0].value).toBe(14.5);
-    expect(fused.doubtfulKeys).toEqual(["Hémoglobine"]);
+    expect(fused.confidence["Hémoglobine"]).toBe("medium");
     expect(fused.warnings[0].code).toBe("conflict");
   });
 
@@ -555,7 +556,7 @@ describe("fuseOnePassPages", () => {
 
     // Then
     expect(fused.entries[0]).toMatchObject({ labKey: "TSH", unit: "mUI/L" });
-    expect(fused.doubtfulKeys).toEqual(["TSH"]);
+    expect(fused.confidence["TSH"]).toBe("medium");
     expect(fused.warnings[0].code).toBe("missingUnit");
   });
 
@@ -581,7 +582,7 @@ describe("fuseOnePassPages", () => {
 
     // Then
     expect(fused.entries).toHaveLength(1);
-    expect(fused.doubtfulKeys).toEqual(["Hémoglobine"]);
+    expect(fused.confidence["Hémoglobine"]).toBe("medium");
     expect(fused.warnings[0].code).toBe("conflict");
   });
 
@@ -602,5 +603,42 @@ describe("fuseOnePassPages", () => {
     expect(fused.warnings).toEqual([
       { code: "outOfList", name: "foo", printed: "1" },
     ]);
+  });
+
+  it.each([
+    [0.9995, "high"],
+    [0.995, "medium"],
+    [0.97, "low"],
+  ])("turns a model score of %s into a %s confidence", (score, expected) => {
+    const fused = fuseOnePassPages([
+      {
+        pageIndex: 0,
+        documentDate: null,
+        results: [
+          makeSlot({
+            analyteId: "hemoglobin",
+            value: "14,5",
+            unit: "g/dL",
+            score,
+          }),
+        ],
+      },
+    ]);
+
+    expect(fused.confidence).toEqual({ Hémoglobine: expected });
+  });
+
+  it("never raises a low confidence when a check fails", () => {
+    const fused = fuseOnePassPages([
+      {
+        pageIndex: 0,
+        documentDate: null,
+        results: [
+          makeSlot({ analyteId: "tsh", value: "2,5", unit: "", score: 0.5 }),
+        ],
+      },
+    ]);
+
+    expect(fused.confidence).toEqual({ TSH: "low" });
   });
 });

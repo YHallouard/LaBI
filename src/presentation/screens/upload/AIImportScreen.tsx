@@ -180,7 +180,7 @@ export const AIImportScreen: React.FC<AIImportScreenProps> = ({
           analysis={pendingImport.analysis}
           title={t.upload.verifyTitle}
           getReferenceRangeUseCase={getReferenceRangeUseCase}
-          doubtfulKeys={pendingImport.doubtfulKeys}
+          confidence={pendingImport.confidence}
           warnings={pendingImport.warnings}
           onSave={async (analysis) => {
             await analyzePdfUseCase.save(analysis);

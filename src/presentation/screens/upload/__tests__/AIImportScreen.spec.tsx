@@ -29,7 +29,7 @@ jest.mock("../../../components/AnalysisEditModal", () => {
       title: string;
       analysis: unknown;
       warnings: unknown[];
-      doubtfulKeys: string[];
+      confidence: Record<string, string>;
       onSave: (analysis: unknown) => Promise<void>;
       onSaved?: (analysis: unknown) => void;
       onClose: () => void;
@@ -37,8 +37,8 @@ jest.mock("../../../components/AnalysisEditModal", () => {
       <View testID="analysis-edit-modal">
         <Text testID="modal-title">{props.title}</Text>
         <Text testID="modal-warnings">{JSON.stringify(props.warnings)}</Text>
-        <Text testID="modal-doubtful">
-          {JSON.stringify(props.doubtfulKeys)}
+        <Text testID="modal-confidence">
+          {JSON.stringify(props.confidence)}
         </Text>
         <TouchableOpacity
           testID="modal-save"
@@ -70,10 +70,8 @@ const makePendingImport = (): PendingAnalysis => ({
     pdfSource: "file://report.pdf",
     Hémoglobine: { value: 14.5, unit: "g/dL" },
   },
-  doubtfulKeys: ["Protéine C Reactive"],
-  warnings: [
-    { code: "missingDate" },
-  ],
+  confidence: { "Protéine C Reactive": "medium" },
+  warnings: [{ code: "missingDate" }],
 });
 
 const buildUseCase = (pending: PendingAnalysis) =>
@@ -165,8 +163,8 @@ describe("AIImportScreen", () => {
       expect(useCase.extract).toHaveBeenCalledWith("file://report.pdf");
       expect(useCase.save).not.toHaveBeenCalled();
       expect(getByTestId("modal-title").props.children).toBe("Verify import");
-      expect(getByTestId("modal-doubtful").props.children).toBe(
-        JSON.stringify(pending.doubtfulKeys)
+      expect(getByTestId("modal-confidence").props.children).toBe(
+        JSON.stringify(pending.confidence)
       );
       expect(getByTestId("modal-warnings").props.children).toBe(
         JSON.stringify(pending.warnings)

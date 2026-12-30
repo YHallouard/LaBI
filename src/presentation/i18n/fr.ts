@@ -157,7 +157,11 @@ export const fr = {
     filter: "Filtrer les métriques...",
   },
   analysis: {
-    toVerify: "À vérifier",
+    confidence: {
+      high: "Confiance haute",
+      medium: "Confiance moyenne",
+      low: "Confiance faible",
+    },
     notAvailable: "Non disponible",
     normalRange: "Plage normale :",
     verifyBeforeSaving: "À vérifier avant d'enregistrer",

@@ -30,6 +30,7 @@ import { GetReferenceRangeUseCase } from "../../domain/usecases/GetReferenceRang
 import { ResponsiveSectionList } from ".";
 import { colorPalette } from "../../config/themes";
 import { useLanguage } from "../i18n";
+import type { ReadingConfidence } from "../../domain/entities/ReadingConfidence";
 import type { ImportWarning } from "../../domain/entities/ImportWarning";
 
 interface AnalysisEditModalProps {
@@ -40,8 +41,8 @@ interface AnalysisEditModalProps {
   onSave: (analysis: BiologicalAnalysis) => Promise<void>;
   onSaved?: (analysis: BiologicalAnalysis) => void;
   onClose: () => void;
-  /** Clés dont la valeur lue est incertaine : signalées à la vérification. */
-  doubtfulKeys?: string[];
+  /** Confiance de lecture par clé ; rien pour une saisie manuelle. */
+  confidence?: Record<string, ReadingConfidence>;
   /** Avertissements de lecture affichés avant l'enregistrement. */
   warnings?: ImportWarning[];
 }
@@ -83,6 +84,29 @@ const DecimalInput = ({
   );
 };
 
+const CONFIDENCE_STYLES = {
+  high: { icon: "checkmark-circle", color: "#1B7A43", background: "#E3F6EA" },
+  medium: { icon: "alert-circle", color: "#8A5A00", background: "#FFF3CD" },
+  low: { icon: "warning", color: "#B3261E", background: "#FDE7E8" },
+} as const;
+
+const ConfidenceBadge = ({ confidence }: { confidence: ReadingConfidence }) => {
+  const { t } = useLanguage();
+  const { icon, color, background } = CONFIDENCE_STYLES[confidence];
+
+  return (
+    <View
+      testID={`confidence-${confidence}`}
+      style={[styles.confidenceBadge, { backgroundColor: background }]}
+    >
+      <Ionicons name={icon} size={14} color={color} />
+      <Text style={[styles.confidenceText, { color }]}>
+        {t.analysis.confidence[confidence]}
+      </Text>
+    </View>
+  );
+};
+
 export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   visible,
   analysis,
@@ -91,7 +115,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   onSave,
   onSaved,
   onClose,
-  doubtfulKeys = [],
+  confidence,
   warnings = [],
 }) => {
   const { t } = useLanguage();
@@ -275,30 +299,23 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         displayValue.value != null &&
         (displayValue.value < refRange.min ||
           displayValue.value > refRange.max);
-      const isDoubtful = doubtfulKeys.includes(labKey);
+      const readValue = (analysis as any)[labKey] as LabValue | undefined;
+      // Une valeur corrigée à la main n'est plus une valeur lue.
+      const isAsRead =
+        isActive &&
+        displayValue?.value === readValue?.value &&
+        displayValue?.unit === readValue?.unit;
+      const readingConfidence = isAsRead ? confidence?.[labKey] : undefined;
 
       return (
         <View
           style={[
             styles.labValueContainer,
             isOutOfRange ? styles.outOfRange : null,
-            isDoubtful ? styles.doubtful : null,
           ]}
         >
           <View style={styles.labHeaderRow}>
             <Text style={styles.labValueName}>{t.lab.name(labKey)}</Text>
-            {isDoubtful && (
-              <View style={styles.doubtfulBadge}>
-                <Ionicons
-                  name="alert-circle"
-                  size={14}
-                  color={colorPalette.feedback.warning}
-                />
-                <Text style={styles.doubtfulBadgeText}>
-                  {t.analysis.toVerify}
-                </Text>
-              </View>
-            )}
             <Switch
               value={activeMetrics[labKey]}
               onValueChange={(value) => handleMetricToggle(labKey, value)}
@@ -313,6 +330,10 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
               }
             />
           </View>
+
+          {readingConfidence && (
+            <ConfidenceBadge confidence={readingConfidence} />
+          )}
 
           {!isActive ? (
             <Text style={styles.notAvailableText}>
@@ -344,7 +365,15 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         </View>
       );
     },
-    [editedValues, activeMetrics, rawInputs, editedDate, doubtfulKeys, t]
+    [
+      editedValues,
+      activeMetrics,
+      rawInputs,
+      editedDate,
+      analysis,
+      confidence,
+      t,
+    ]
   );
 
   const sections = useMemo(
@@ -613,19 +642,18 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: colorPalette.feedback.error,
   },
-  doubtful: {
-    borderLeftWidth: 4,
-    borderLeftColor: colorPalette.feedback.warning,
-  },
-  doubtfulBadge: {
+  confidenceBadge: {
     flexDirection: "row",
     alignItems: "center",
-    marginRight: 8,
+    alignSelf: "flex-start",
+    gap: 4,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  doubtfulBadgeText: {
+  confidenceText: {
     fontSize: 12,
-    color: colorPalette.feedback.warning,
-    marginLeft: 4,
     fontWeight: "600",
   },
   warningsBanner: {

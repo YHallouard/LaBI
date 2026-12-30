@@ -1,3 +1,4 @@
+import type { ReadingConfidence } from "../entities/ReadingConfidence";
 import type { ImportWarning } from "../entities/ImportWarning";
 import { v4 as uuidv4 } from "uuid";
 import { BiologicalAnalysis } from "../../domain/entities/BiologicalAnalysis";
@@ -11,7 +12,7 @@ import { AgentEventBus } from "../../application/agents/AgentEventBus";
 /** Résultat d'une extraction en attente de vérification avant enregistrement. */
 export interface PendingAnalysis {
   analysis: BiologicalAnalysis;
-  doubtfulKeys: string[];
+  confidence: Record<string, ReadingConfidence>;
   warnings: ImportWarning[];
 }
 
@@ -100,7 +101,7 @@ export class AnalyzePdfUseCase {
 
     return {
       analysis,
-      doubtfulKeys: ocrResult.doubtfulKeys ?? [],
+      confidence: ocrResult.confidence ?? {},
       warnings: ocrResult.warnings ?? [],
     };
   }

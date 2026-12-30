@@ -7,7 +7,7 @@
  * `LAB_VALUE_UNITS`. Ici : lecture des valeurs et des dates, conversion
  * d'unités, correspondance des identifiants, fusion multi-pages.
  *
- * Tout ce qui est incertain est signalé (`doubtfulKeys`, `warnings`) pour
+ * Tout ce qui est incertain est signalé (`confidence`, `warnings`) pour
  * l'écran de vérification : comparateurs (« < 5 »), unité non imprimée,
  * unité non convertible, valeur illisible, doublons contradictoires.
  */
@@ -17,6 +17,11 @@ import {
   OnePassSlotResult,
 } from "../../ports/services/OnePassEngine";
 import type { ImportWarning } from "../entities/ImportWarning";
+import {
+  confidenceOf,
+  lowered,
+  ReadingConfidence,
+} from "../entities/ReadingConfidence";
 import { LAB_VALUE_UNITS } from "../../config/LabConfig";
 import {
   ONE_PASS_ANALYTE_TO_LAB_KEY,
@@ -46,7 +51,8 @@ export interface FusedOnePassResult {
   entries: NormalizedEntry[];
   /** Date du prélèvement brute (première page qui en porte une), non parsée. */
   documentDate: string | null;
-  doubtfulKeys: string[];
+  /** Confiance de lecture, par clé d'app. */
+  confidence: Record<string, ReadingConfidence>;
   warnings: ImportWarning[];
 }
 
@@ -180,7 +186,7 @@ type SlotOutcome =
   | {
       kind: "entry";
       entry: NormalizedEntry;
-      doubtful: boolean;
+      confidence: ReadingConfidence;
       warnings: ImportWarning[];
     };
 
@@ -213,12 +219,12 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
   const appUnit = LAB_VALUE_UNITS[labKey] ?? "";
   let factor = 1;
   let unit = appUnit;
-  let doubtful = false;
+  let confidence = confidenceOf(slot.score);
   const warnings: ImportWarning[] = [];
 
   const rawUnit = slot.unit.trim();
   if (rawUnit === "") {
-    doubtful = true;
+    confidence = lowered(confidence);
     warnings.push({ code: "missingUnit", labKey, unit: appUnit });
   } else {
     const conversion = convertToAppUnit(labKey, rawUnit);
@@ -239,7 +245,7 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
 
   const value = round6(parsed.value * factor);
   if (parsed.comparator) {
-    doubtful = true;
+    confidence = lowered(confidence);
     warnings.push({
       code: "comparator",
       labKey,
@@ -258,7 +264,7 @@ function normalizeSlot(slot: OnePassSlotResult): SlotOutcome {
       rawValue: slot.value,
       rawUnit: slot.unit,
     },
-    doubtful,
+    confidence,
     warnings,
   };
 }
@@ -274,7 +280,7 @@ export function fuseOnePassPages(
 ): FusedOnePassResult {
   const entries: NormalizedEntry[] = [];
   const seen = new Map<string, NormalizedEntry>();
-  const doubtful = new Set<string>();
+  const confidence: Record<string, ReadingConfidence> = {};
   const warnings: ImportWarning[] = [];
   let documentDate: string | null = null;
 
@@ -303,14 +309,14 @@ export function fuseOnePassPages(
             first: `${existing.rawValue} ${existing.rawUnit}`,
             second: `${entry.rawValue} ${entry.rawUnit}`,
           });
-          doubtful.add(entry.labKey);
+          confidence[entry.labKey] = lowered(confidence[entry.labKey]);
         }
         continue;
       }
 
       seen.set(entry.labKey, entry);
       entries.push(entry);
-      if (outcome.doubtful) doubtful.add(entry.labKey);
+      confidence[entry.labKey] = outcome.confidence;
       warnings.push(...outcome.warnings);
     }
   }
@@ -318,7 +324,7 @@ export function fuseOnePassPages(
   return {
     entries,
     documentDate,
-    doubtfulKeys: [...doubtful],
+    confidence,
     warnings,
   };
 }

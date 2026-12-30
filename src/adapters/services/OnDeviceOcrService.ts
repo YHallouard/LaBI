@@ -142,7 +142,10 @@ export class OnDeviceOcrService implements OcrService {
       );
     }
 
-    const result: OcrResult = { extractedDate };
+    const result: OcrResult = {
+      extractedDate,
+      confidence: fused.confidence,
+    };
     for (const entry of fused.entries) {
       result[entry.labKey] = { value: entry.value, unit: entry.unit };
       this.bus.emit({
@@ -158,9 +161,6 @@ export class OnDeviceOcrService implements OcrService {
     if (missingCategories.length > 0) {
       result.missingCategories = missingCategories;
       this.bus.emit({ type: "analysis.partial", missingCategories });
-    }
-    if (fused.doubtfulKeys.length > 0) {
-      result.doubtfulKeys = fused.doubtfulKeys;
     }
     if (warnings.length > 0) {
       result.warnings = warnings;

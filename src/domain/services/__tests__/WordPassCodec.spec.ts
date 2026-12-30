@@ -134,6 +134,28 @@ describe("WordPassCodec", () => {
     expect(documentDate).toBe("12/03/2024");
   });
 
+  it.each([
+    ["the value itself is unsure", [1, 1, 0]],
+    ["the unit is unsure", [2, 2, 0]],
+    ["another word could be the value", [1, 3, -0.5]],
+  ])("scores a result by its weakest choice: %s", (_, [field, at, logit]) => {
+    // Given
+    const words = ["Hb", "14,5", "g/dl", "13,9"].map((text, i) =>
+      word(text, i * 100)
+    );
+    const output = makeOutput(4, { 0: { 0: [0], 1: [1], 2: [2] } });
+    const sure = decodePage(words, output, makeMeta()).results[0].score;
+
+    // When
+    output.points[field * words.length + at] = logit;
+    const [result] = decodePage(words, output, makeMeta()).results;
+
+    // Then
+    expect(sure).toBeGreaterThan(0.999);
+    expect(result.value).toBe("14,5");
+    expect(result.score).toBeCloseTo(1 / (1 + Math.exp(-Math.abs(logit))));
+  });
+
   it("returns no date when the model points to none", () => {
     const words = [word("Hb", 0)];
 

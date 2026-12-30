@@ -19,6 +19,7 @@ export const WORD_PASS_FIELDS = [
   "previous_date",
 ] as const;
 const VALUE_FIELD = 1;
+const UNIT_FIELD = 2;
 const NAME_LENGTH = 32;
 
 /** `meta.json` livré avec le modèle. */
@@ -246,6 +247,23 @@ function shownWords(
   return !isValue && odds < 1 ? [] : [best];
 }
 
+const sigmoid = (logit: number): number => 1 / (1 + Math.exp(-logit));
+
+/** Le choix le moins sûr d'un champ : un mot montré, ou un mot laissé de côté. */
+function weakestChoice(
+  points: ArrayLike<number>,
+  from: number,
+  count: number,
+  shown: number[]
+): number {
+  let weakest = 1;
+  for (let w = 0; w < count; w++) {
+    const score = points[from + w];
+    weakest = Math.min(weakest, sigmoid(shown.includes(w) ? score : -score));
+  }
+  return weakest;
+}
+
 export function decodePage(
   words: PageWord[],
   output: ModelOutput,
@@ -254,16 +272,27 @@ export function decodePage(
   const { analytes, extra, document_date } = meta.schema;
   const fieldCount = WORD_PASS_FIELDS.length;
   const isPresent = (token: number) =>
-    1 / (1 + Math.exp(-output.present[token])) > meta.threshold;
-  const text = (token: number, field: number) =>
+    sigmoid(output.present[token]) > meta.threshold;
+  const start = (token: number, field: number) =>
+    (token * fieldCount + field) * words.length;
+  const shown = (token: number, field: number) =>
     shownWords(
       output.points,
-      (token * fieldCount + field) * words.length,
+      start(token, field),
       words.length,
       field === VALUE_FIELD
-    )
+    );
+  const text = (token: number, field: number) =>
+    shown(token, field)
       .map((w) => words[w].text)
       .join(" ");
+  const choiceScore = (token: number, field: number) =>
+    weakestChoice(
+      output.points,
+      start(token, field),
+      words.length,
+      shown(token, field)
+    );
 
   const results: OnePassSlotResult[] = [];
   const size = analytes.length + extra;
@@ -282,6 +311,11 @@ export function decodePage(
       high,
       previous: compact(previous),
       previousDate: compact(previous) ? compact(previousDate) : "",
+      score: Math.min(
+        sigmoid(output.present[slot]),
+        choiceScore(slot, VALUE_FIELD),
+        choiceScore(slot, UNIT_FIELD)
+      ),
     });
   }
 

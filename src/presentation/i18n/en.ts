@@ -105,7 +105,11 @@ export const en: Translations = {
     filter: "Filter metrics...",
   },
   analysis: {
-    toVerify: "To verify",
+    confidence: {
+      high: "High confidence",
+      medium: "Medium confidence",
+      low: "Low confidence",
+    },
     notAvailable: "Not available",
     normalRange: "Normal range:",
     verifyBeforeSaving: "Please verify before saving",

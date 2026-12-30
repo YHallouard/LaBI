@@ -1009,32 +1009,30 @@ describe("AnalysisEditModal", () => {
   });
 
   describe("Verification flags (import review)", () => {
-    test("should flag doubtful keys with a To verify badge", () => {
-      // Given / When
-      const { getAllByText } = renderAnalysisEditModal({
-        doubtfulKeys: ["Hémoglobine"],
+    test("should show the reading confidence of each value", () => {
+      const { getByText, getAllByTestId } = renderAnalysisEditModal({
+        confidence: { Hémoglobine: "high", Leucocytes: "low" },
       });
 
-      // Then
-      expect(getAllByText("To verify")).toHaveLength(1);
+      expect(getByText("High confidence")).toBeTruthy();
+      expect(getByText("Low confidence")).toBeTruthy();
+      expect(getAllByTestId(/^confidence-/)).toHaveLength(2);
     });
 
-    test("should flag each doubtful key", () => {
-      // Given / When
-      const { getAllByText } = renderAnalysisEditModal({
-        doubtfulKeys: ["Hémoglobine", "Leucocytes"],
+    test("should drop the confidence of a corrected value", () => {
+      const { getByDisplayValue, queryByText } = renderAnalysisEditModal({
+        confidence: { Hémoglobine: "low" },
       });
 
-      // Then
-      expect(getAllByText("To verify")).toHaveLength(2);
+      fireEvent.changeText(getByDisplayValue("14.5"), "13.2");
+
+      expect(queryByText("Low confidence")).toBeNull();
     });
 
-    test("should not flag any key when doubtfulKeys is empty", () => {
-      // Given / When
-      const { queryByText } = renderAnalysisEditModal({ doubtfulKeys: [] });
+    test("should show no confidence for a manual entry", () => {
+      const { queryAllByTestId } = renderAnalysisEditModal();
 
-      // Then
-      expect(queryByText("To verify")).toBeNull();
+      expect(queryAllByTestId(/^confidence-/)).toHaveLength(0);
     });
 
     test("should display the warnings banner with each warning", () => {

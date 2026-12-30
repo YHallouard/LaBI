@@ -20,6 +20,8 @@ export interface OnePassSlotResult {
   high: string;
   previous: string;
   previousDate: string;
+  /** Score du maillon le plus faible (présence, valeur, unité), de 0 à 1. */
+  score: number;
 }
 
 export interface OnePassPageResult {

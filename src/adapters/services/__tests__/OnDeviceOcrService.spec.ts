@@ -34,6 +34,7 @@ const makeSlot = (
   high: "",
   previous: "",
   previousDate: "",
+  score: 1,
   ...overrides,
 });
 
@@ -124,7 +125,10 @@ describe("OnDeviceOcrService", () => {
       },
       { code: "outOfList", name: "rdw", printed: "12,5 %" },
     ]);
-    expect(result.doubtfulKeys).toEqual(["Protéine C Reactive"]);
+    expect(result.confidence).toMatchObject({
+      Hémoglobine: "high",
+      "Protéine C Reactive": "medium",
+    });
   });
 
   it("reads the text of every page, then runs the model on each", async () => {
@@ -158,9 +162,7 @@ describe("OnDeviceOcrService", () => {
 
     // Then
     expect(result.extractedDate).toEqual(today);
-    expect(result.warnings).toEqual([
-      { code: "missingDate" },
-    ]);
+    expect(result.warnings).toEqual([{ code: "missingDate" }]);
   });
 
   it("prefills today's date when the read date is invalid", async () => {
@@ -349,7 +351,10 @@ describe("AnalyzePdfUseCase with OnDeviceOcrService (phase 3 exit criterion)", (
     // Then: rien n'est enregistré avant la vérification
     expect(await repository.getById("mocked-uuid")).toBeNull();
     expect(pending.analysis.date).toEqual(new Date(2024, 2, 12));
-    expect(pending.doubtfulKeys).toEqual(["Protéine C Reactive"]);
+    expect(pending.confidence).toMatchObject({
+      Hémoglobine: "high",
+      "Protéine C Reactive": "medium",
+    });
     expect(pending.warnings.length).toBeGreaterThan(0);
 
     // When: l'utilisateur corrige une case douteuse puis enregistre
