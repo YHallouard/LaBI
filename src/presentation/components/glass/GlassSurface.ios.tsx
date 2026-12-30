@@ -1,7 +1,11 @@
 import React from "react";
 import { StyleProp, ViewStyle, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
-import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from "expo-glass-effect";
 import { glass } from "../../../config/themes";
 
 interface GlassSurfaceProps {
@@ -13,7 +17,10 @@ interface GlassSurfaceProps {
   overlayColor?: string;
 }
 
-const USE_NATIVE_GLASS = isGlassEffectAPIAvailable();
+// Le premier dit que l'API existe, le second que l'app a le style Liquid Glass
+// (faux avec UIDesignRequiresCompatibility, voir backlog/liquid-glass.md).
+const USE_NATIVE_GLASS =
+  isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   children,
