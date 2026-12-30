@@ -48,18 +48,17 @@ useTabBarAccessory(content); // { kind: "actions" | "segments", ... } mémoïsé
    `TimeRangeFAB` et `TimeRangeSegmentedPill` supprimés. À valider sur un téléphone Android et un iPhone.
 2. **Montée d'Expo** (faite) : Expo 58, React Native 0.88, `react-native-screens` 4.31, `@react-navigation/bottom-tabs`
    7.24. À valider sur appareil. Xcode 26.4 au minimum ; le projet iOS généré s'appelle maintenant `Hemea`.
-3. **Barre du système sur iOS 26** : `createNativeBottomTabNavigator` (`@react-navigation/bottom-tabs/unstable`), avec `bottomAccessory` lu depuis
-   le même contenu, et `tabBarMinimizeBehavior: "onScrollDown"`.
+3. **Barre du système sur iOS 26** (codée, jamais vue sur un appareil) : `SystemTabLayout.tsx`, avec la réduction au
+   défilement. Le bandeau vient du même contenu ; dans la barre réduite, ses actions n'ont que leur icône.
 4. **Barre maison au même niveau** : réduction au défilement, clavier, retour haptique (`expo-haptics`).
 
-## À surveiller à l'étape 3
+## À vérifier sur un iPhone sous iOS 26
 
 - L'API de React Navigation est dite instable : ne l'utiliser que dans un seul fichier.
 - Le système affiche le bandeau en deux exemplaires (normal et réduit) : aucun état dedans.
 - La réduction doit être vérifiée avec les piles JS actuelles (`@react-navigation/stack`).
-- Un fondu sur une surface en verre peut l'empêcher de s'afficher : revoir l'animation d'entrée.
-- `PrivacyPolicyWebViewScreen` masque la barre : utiliser `tabBarStyle: { display: "none" }`, ou ouvrir la page en
-  modale, ce qu'Apple préfère au masquage.
+- La barre disparaît sur la politique de confidentialité et revient ensuite.
+- L'espace laissé en bas des écrans n'est ni trop grand ni trop petit.
 - iOS 27 permet de mettre un onglet en avant (`tabBarRole: "prominent"`) : possible pour Upload.
 
 ## Accessibilité

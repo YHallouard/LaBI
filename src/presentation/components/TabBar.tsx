@@ -19,6 +19,7 @@ import { TabBarAccessory } from "./TabBarAccessory";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface } from "./glass/GlassSurface";
 import { useLanguage } from "../i18n";
+import { isLiquidGlassAvailable } from "expo-glass-effect";
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
@@ -180,13 +181,13 @@ function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
 // Export TabBar for testing
 export { TabBar };
 
-interface TabBarProps {
+export interface TabLayoutProps {
   homeStack: () => React.ReactElement;
   uploadStack: () => React.ReactElement;
   chartStack: () => React.ReactElement;
 }
 
-export const TabLayout: React.FC<TabBarProps> = ({
+const CustomTabLayout: React.FC<TabLayoutProps> = ({
   homeStack,
   uploadStack,
   chartStack,
@@ -219,6 +220,15 @@ export const TabLayout: React.FC<TabBarProps> = ({
     </Tab.Navigator>
   );
 };
+
+// La barre du système n'a son bandeau et son verre qu'à partir d'iOS 26.
+const USE_SYSTEM_TAB_BAR = Platform.OS === "ios" && isLiquidGlassAvailable();
+
+export const TabLayout: React.FC<TabLayoutProps> = USE_SYSTEM_TAB_BAR
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require("./SystemTabLayout") as typeof import("./SystemTabLayout"))
+      .SystemTabLayout
+  : CustomTabLayout;
 
 const styles = StyleSheet.create({
   tabWrapper: {

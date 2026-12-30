@@ -53,7 +53,10 @@ const ACTION_COLORS = {
 
 const RIPPLE = { color: "rgba(0, 0, 0, 0.12)" };
 
-const ActionButton: React.FC<{ action: TabBarAction }> = ({ action }) => {
+const ActionButton: React.FC<{ action: TabBarAction; iconOnly: boolean }> = ({
+  action,
+  iconOnly,
+}) => {
   const { label, icon, role = "default", onPress, loading, disabled } = action;
   const color = ACTION_COLORS[role];
   const inactive = Boolean(disabled || loading);
@@ -80,13 +83,15 @@ const ActionButton: React.FC<{ action: TabBarAction }> = ({ action }) => {
         ) : (
           <Ionicons name={icon} size={20} color={color} />
         )}
-        <Text
-          style={[styles.label, { color }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-        >
-          {label}
-        </Text>
+        {!iconOnly && (
+          <Text
+            style={[styles.label, { color }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {label}
+          </Text>
+        )}
       </Pressable>
     </View>
   );
@@ -148,6 +153,21 @@ const Segments: React.FC<{ segments: TabBarSegment[] }> = ({ segments }) => {
   );
 };
 
+/** Les commandes du bandeau, sans leur support : la barre système a le sien. */
+export const AccessoryControls: React.FC<{
+  content: TabBarAccessoryContent;
+  iconsOnly?: boolean;
+}> = ({ content, iconsOnly = false }) =>
+  content.kind === "actions" ? (
+    <>
+      {content.actions.map((action) => (
+        <ActionButton key={action.key} action={action} iconOnly={iconsOnly} />
+      ))}
+    </>
+  ) : (
+    <Segments segments={content.segments} />
+  );
+
 export const TabBarAccessory: React.FC<{ content: TabBarAccessoryContent }> = ({
   content,
 }) => (
@@ -165,13 +185,7 @@ export const TabBarAccessory: React.FC<{ content: TabBarAccessoryContent }> = ({
       overlayColor={glass.overlay.light}
       style={styles.surface}
     >
-      {content.kind === "actions" ? (
-        content.actions.map((action) => (
-          <ActionButton key={action.key} action={action} />
-        ))
-      ) : (
-        <Segments segments={content.segments} />
-      )}
+      <AccessoryControls content={content} />
     </GlassSurface>
   </Animated.View>
 );
