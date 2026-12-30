@@ -12,8 +12,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppImage } from "../../components/AppImage";
 import { APP_VERSION } from "../../../utils/appConstants";
 import { colorPalette } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 export const AboutScreen: React.FC = () => {
+  const { t } = useLanguage();
+
   const handleLinkedInPress = () => {
     Linking.openURL("https://www.linkedin.com/in/yann-hallouard/");
   };
@@ -31,7 +34,7 @@ export const AboutScreen: React.FC = () => {
           </View>
         </View>
 
-        <Text style={styles.title}>About Héméa</Text>
+        <Text style={styles.title}>{t.about.title}</Text>
 
         <View style={styles.infoSection}>
           <Ionicons
@@ -40,10 +43,8 @@ export const AboutScreen: React.FC = () => {
             color={colorPalette.primary.main}
             style={styles.sectionIcon}
           />
-          <Text style={styles.sectionTitle}>License</Text>
-          <Text style={styles.sectionText}>
-            This application is distributed under the MIT License.
-          </Text>
+          <Text style={styles.sectionTitle}>{t.about.license}</Text>
+          <Text style={styles.sectionText}>{t.about.licenseText}</Text>
         </View>
 
         <View style={styles.infoSection}>
@@ -53,8 +54,8 @@ export const AboutScreen: React.FC = () => {
             color={colorPalette.primary.main}
             style={styles.sectionIcon}
           />
-          <Text style={styles.sectionTitle}>Developer</Text>
-          <Text style={styles.sectionText}>Created by Yann HALLOUARD</Text>
+          <Text style={styles.sectionTitle}>{t.about.developer}</Text>
+          <Text style={styles.sectionText}>{t.about.createdBy}</Text>
 
           <TouchableOpacity
             style={styles.linkedinButton}
@@ -66,7 +67,7 @@ export const AboutScreen: React.FC = () => {
               color="white"
               style={styles.linkedinIcon}
             />
-            <Text style={styles.linkedinText}>Connect on LinkedIn</Text>
+            <Text style={styles.linkedinText}>{t.about.linkedIn}</Text>
           </TouchableOpacity>
         </View>
 
@@ -77,14 +78,13 @@ export const AboutScreen: React.FC = () => {
             color={colorPalette.primary.main}
             style={styles.sectionIcon}
           />
-          <Text style={styles.sectionTitle}>About the App</Text>
-          <Text style={styles.sectionText}>
-            Héméa helps you track and visualize your laboratory analyses results
-            over time, making it easier to monitor your health data.
-          </Text>
+          <Text style={styles.sectionTitle}>{t.about.app}</Text>
+          <Text style={styles.sectionText}>{t.about.appText}</Text>
         </View>
 
-        <Text style={styles.versionText}>Version {APP_VERSION}</Text>
+        <Text style={styles.versionText}>
+          {t.about.version} {APP_VERSION}
+        </Text>
 
         <View style={styles.bottomSpacer} />
       </View>

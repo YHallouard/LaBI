@@ -1,3 +1,5 @@
+import type { ReadingConfidence } from "../entities/ReadingConfidence";
+import type { ImportWarning } from "../entities/ImportWarning";
 import { v4 as uuidv4 } from "uuid";
 import { BiologicalAnalysis } from "../../domain/entities/BiologicalAnalysis";
 import { BiologicalAnalysisRepository } from "../../ports/repositories/BiologicalAnalysisRepository";
@@ -6,6 +8,15 @@ import { LAB_VALUE_KEYS } from "../../config/LabConfig";
 import { AnalysisProgressAdapter } from "../../adapters/services/AnalysisProgressAdapter";
 import { ProcessingStepCallback } from "../../ports/services/ProgressProcessor";
 import { AgentEventBus } from "../../application/agents/AgentEventBus";
+
+/** Résultat d'une extraction en attente de vérification avant enregistrement. */
+export interface PendingAnalysis {
+  analysis: BiologicalAnalysis;
+  confidence: Record<string, ReadingConfidence>;
+  warnings: ImportWarning[];
+}
+
+const SAVING_STEP_LABEL = "Saving analysis";
 
 export class AnalyzePdfUseCase {
   private processingStepStartedCallback: ProcessingStepCallback | null = null;
@@ -66,33 +77,48 @@ export class AnalyzePdfUseCase {
     });
   }
 
+  /**
+   * Extrait les données du PDF sans rien enregistrer : le résultat passe par
+   * l'écran de vérification avant `save` (phase 4).
+   */
+  async extract(pdfPath: string): Promise<PendingAnalysis> {
+    const progressProcessor = new AnalysisProgressAdapter(
+      (step) => this.notifyStepStarted(step),
+      (step) => this.notifyStepCompleted(step)
+    );
+    const ocrResult = await this.ocrService.extractDataFromPdf(
+      pdfPath,
+      progressProcessor
+    );
+
+    const analysis: BiologicalAnalysis = {
+      id: uuidv4(),
+      date: ocrResult.extractedDate,
+      pdfSource: pdfPath,
+    };
+
+    this.addLabValuesToAnalysis(analysis, ocrResult);
+
+    return {
+      analysis,
+      confidence: ocrResult.confidence ?? {},
+      warnings: ocrResult.warnings ?? [],
+    };
+  }
+
+  /** Enregistre une analyse (éventuellement corrigée à la vérification). */
+  async save(analysis: BiologicalAnalysis): Promise<void> {
+    this.notifyStepStarted(SAVING_STEP_LABEL);
+    this.emitStepStartedOnBus(SAVING_STEP_LABEL, "saving-analysis");
+    await this.repository.save(analysis);
+    this.emitStepCompletedOnBus(SAVING_STEP_LABEL, "saving-analysis", 0);
+    this.notifyStepCompleted(SAVING_STEP_LABEL);
+  }
+
   async execute(pdfPath: string): Promise<BiologicalAnalysis> {
     try {
-      const progressProcessor = new AnalysisProgressAdapter(
-        (step) => this.notifyStepStarted(step),
-        (step) => this.notifyStepCompleted(step)
-      );
-      const ocrResult = await this.ocrService.extractDataFromPdf(
-        pdfPath,
-        progressProcessor
-      );
-
-      const analysis: BiologicalAnalysis = {
-        id: uuidv4(),
-        date: ocrResult.extractedDate,
-        pdfSource: pdfPath,
-      };
-
-      this.addLabValuesToAnalysis(analysis, ocrResult);
-
-      const savingLabel = "Saving analysis";
-      const savingStepId = "saving-analysis";
-      this.notifyStepStarted(savingLabel);
-      this.emitStepStartedOnBus(savingLabel, savingStepId);
-      await this.repository.save(analysis);
-      this.emitStepCompletedOnBus(savingLabel, savingStepId, 0);
-      this.notifyStepCompleted(savingLabel);
-
+      const { analysis } = await this.extract(pdfPath);
+      await this.save(analysis);
       return analysis;
     } catch (error) {
       console.error("Error in execute method:", error);

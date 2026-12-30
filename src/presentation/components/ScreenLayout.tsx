@@ -9,6 +9,7 @@ import {
   Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { useLanguage } from "../i18n";
 
 const DEFAULT_GRADIENT: readonly [string, string, string] = [
   "#EEF2FB",
@@ -42,7 +43,11 @@ export const ScreenLayout: React.FC<ScreenLayoutProps> = ({
       testID="screen-layout"
     >
       {scrollable ? (
-        <ScrollableContent refreshing={refreshing} onRefresh={onRefresh} style={style}>
+        <ScrollableContent
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          style={style}
+        >
           {children}
         </ScrollableContent>
       ) : (
@@ -71,19 +76,31 @@ const ScrollableContent: React.FC<ScrollableContentProps> = ({
   style,
   refreshing,
   onRefresh,
-}) => (
-  <ScrollView
-    style={styles.scrollView}
-    contentContainerStyle={styles.scrollViewContent}
-    showsVerticalScrollIndicator={false}
-    refreshControl={createRefreshControl(refreshing, onRefresh)}
-  >
-    <View style={[styles.contentContainer, style]}>{children}</View>
-    <View style={styles.bottomSpacer} />
-  </ScrollView>
-);
+}) => {
+  const { t } = useLanguage();
 
-const createRefreshControl = (refreshing: boolean, onRefresh?: () => void) => {
+  return (
+    <ScrollView
+      style={styles.scrollView}
+      contentContainerStyle={styles.scrollViewContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={createRefreshControl(
+        refreshing,
+        t.common.pullToRefresh,
+        onRefresh
+      )}
+    >
+      <View style={[styles.contentContainer, style]}>{children}</View>
+      <View style={styles.bottomSpacer} />
+    </ScrollView>
+  );
+};
+
+const createRefreshControl = (
+  refreshing: boolean,
+  title: string,
+  onRefresh?: () => void
+) => {
   if (!onRefresh) return undefined;
 
   return (
@@ -92,7 +109,7 @@ const createRefreshControl = (refreshing: boolean, onRefresh?: () => void) => {
       onRefresh={onRefresh}
       colors={["#4A90E2"]}
       tintColor={"#4A90E2"}
-      title="Pull to refresh..."
+      title={title}
       titleColor={"#8E8E93"}
     />
   );
@@ -113,11 +130,6 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   bottomSpacer: {
-    height: 90,
-    ...Platform.select({
-      android: {
-        height: 120,
-      },
-    }),
+    height: Platform.OS === "android" ? 120 : 90,
   },
 });

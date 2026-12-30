@@ -8,6 +8,7 @@ import { initializeApp } from "./src/infrastructure/AppInitializer";
 import { RepositoryFactory } from "./src/infrastructure/repositories/RepositoryFactory";
 import { ProfileService } from "./src/domain/services/ProfileService";
 import { colorPalette } from "./src/config/themes";
+import { LanguageProvider, useLanguage } from "./src/presentation/i18n";
 import { AppNavigator } from "./src/presentation/navigation/AppNavigator";
 import {
   GetAnalysesUseCase,
@@ -15,15 +16,13 @@ import {
   GetLabTestDataUseCase,
 } from "./src/domain/usecases/GetAnalysesUseCase";
 import { AnalyzePdfUseCase } from "./src/domain/usecases/AnalyzePdfUseCase";
-import { CreateManualAnalysisUseCase } from "./src/domain/usecases/CreateManualAnalysisUseCase";
-import { AiImportScreen } from "./src/presentation/screens/AiImportScreen";
-import { SQLiteBiologicalAnalysisRepository } from "./src/adapters/repositories/SQLiteBiologicalAnalysisRepository";
-import { MistralOcrService } from "./src/adapters/services/MistralOcrService";
+import { OnDeviceOcrService } from "./src/adapters/services/OnDeviceOcrService";
+import { NativeTextExtractor } from "./src/adapters/services/NativeTextExtractor";
+import { OrtWordPassEngine } from "./src/adapters/services/OrtWordPassEngine";
+import { BundledModelSource } from "./src/adapters/services/BundledModelSource";
+import { ModelSource } from "./src/ports/services/ModelSource";
 import { UpdateAnalysisUseCase } from "./src/domain/usecases/UpdateAnalysisUseCase";
 import { DeleteAnalysisUseCase } from "./src/domain/usecases/DeleteAnalysisUseCase";
-import { SaveApiKeyUseCase } from "./src/domain/usecases/SaveApiKeyUseCase";
-import { LoadApiKeyUseCase } from "./src/domain/usecases/LoadApiKeyUseCase";
-import { DeleteApiKeyUseCase } from "./src/domain/usecases/DeleteApiKeyUseCase";
 import { CalculateStatisticsUseCase } from "./src/domain/usecases/CalculateStatisticsUseCase";
 import { ResetDatabaseUseCase } from "./src/domain/usecases/ResetDatabaseUseCase";
 import { ReferenceRangeCalculator } from "./src/domain/services/ReferenceRangeCalculator";
@@ -44,9 +43,6 @@ type UseCasesBundle = {
   updateAnalysis: UpdateAnalysisUseCase;
   deleteAnalysis: DeleteAnalysisUseCase;
   getLabTestData: GetLabTestDataUseCase;
-  saveApiKey: SaveApiKeyUseCase;
-  loadApiKey: LoadApiKeyUseCase;
-  deleteApiKey: DeleteApiKeyUseCase;
   calculateStatistics: CalculateStatisticsUseCase;
   resetDatabase: ResetDatabaseUseCase;
   getReferenceRangeUseCase: GetReferenceRangeUseCase;
@@ -56,7 +52,8 @@ type UseCasesBundle = {
   retrieveUserProfileUseCase: RetrieveUserProfileUseCase;
   getUserAgeUseCase: GetUserAgeUseCase;
   createAnalysis: CreateAnalysisUseCase;
-  analyzePdfUseCase: AnalyzePdfUseCase | null;
+  analyzePdfUseCase: AnalyzePdfUseCase;
+  modelSource: ModelSource;
 };
 
 // Keep the splash screen visible while we fetch resources
@@ -69,9 +66,18 @@ SplashScreen.setOptions({
 });
 
 export default function App() {
+  return (
+    <LanguageProvider>
+      <AppContent />
+    </LanguageProvider>
+  );
+}
+
+function AppContent() {
+  const { t } = useLanguage();
   const [bundle, setBundle] = useState<UseCasesBundle | null>(null);
-  const [apiKeyError, setApiKeyError] = useState<string | null>(null);
-  const [appError, setAppError] = useState<string | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
+  const appError = hasFailed ? t.common.initFailed : null;
   const [forceReload, setForceReload] = useState(0);
   const [isAppInitialized, setIsAppInitialized] = useState(false);
 
@@ -90,15 +96,13 @@ export default function App() {
       const useCases = await buildUseCases();
       setBundle(useCases);
 
-      await checkAndLoadApiKey(useCases.loadApiKey);
-
       // Add a small delay for smooth transition
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
       setIsAppInitialized(true);
     } catch (error) {
       console.error("Error during initialization", error);
-      setAppError("Failed to initialize application. Please restart the app.");
+      setHasFailed(true);
       setIsAppInitialized(true);
     } finally {
       isInitializing.current = false;
@@ -127,9 +131,6 @@ export default function App() {
       biologicalAnalysisRepository
     );
     const getLabTestData = new GetLabTestDataUseCase();
-    const saveApiKey = new SaveApiKeyUseCase();
-    const loadApiKey = new LoadApiKeyUseCase();
-    const deleteApiKey = new DeleteApiKeyUseCase();
     const calculateStatistics = new CalculateStatisticsUseCase();
 
     const profileService = ProfileService.getInstance();
@@ -159,7 +160,14 @@ export default function App() {
     );
     const getUserAgeUseCase = new GetUserAgeUseCase();
 
-    const createManualAnalysis = new CreateManualAnalysisUseCase(biologicalAnalysisRepository);
+    const modelSource = new BundledModelSource();
+    const analyzePdfUseCase = new AnalyzePdfUseCase(
+      new OnDeviceOcrService(
+        new NativeTextExtractor(),
+        new OrtWordPassEngine(modelSource)
+      ),
+      biologicalAnalysisRepository
+    );
 
     return {
       getAnalyses,
@@ -167,9 +175,6 @@ export default function App() {
       updateAnalysis,
       deleteAnalysis,
       getLabTestData,
-      saveApiKey,
-      loadApiKey,
-      deleteApiKey,
       calculateStatistics,
       resetDatabase,
       getReferenceRangeUseCase,
@@ -179,57 +184,14 @@ export default function App() {
       retrieveUserProfileUseCase,
       getUserAgeUseCase,
       createAnalysis,
-      analyzePdfUseCase: null,
+      analyzePdfUseCase,
+      modelSource,
     };
-  };
-
-  const checkAndLoadApiKey = async (
-    loadApiKey: LoadApiKeyUseCase
-  ): Promise<void> => {
-    try {
-      const loadedApiKey = await loadApiKey.execute();
-      if (loadedApiKey) {
-        setApiKeyError(null);
-        await createOcrService(loadedApiKey);
-      } else {
-        setApiKeyError("API key not set. Please configure it in Settings.");
-      }
-    } catch {
-      setApiKeyError("Failed to load API key configuration.");
-    }
-  };
-
-  const createOcrService = async (apiKey: string) => {
-    const ocrService = new MistralOcrService(apiKey);
-    const biologicalAnalysisRepository =
-      await RepositoryFactory.getBiologicalAnalysisRepository();
-    setBundle((prev) =>
-      prev
-        ? {
-            ...prev,
-            analyzePdfUseCase: new AnalyzePdfUseCase(
-              ocrService,
-              biologicalAnalysisRepository
-            ),
-          }
-        : prev
-    );
-  };
-
-  const handleApiKeyDeleted = () => {
-    setApiKeyError("API key not set. Please configure it in Settings.");
-    setBundle((prev) => (prev ? { ...prev, analyzePdfUseCase: null } : prev));
-  };
-
-  const handleApiKeySaved = async (apiKey: string) => {
-    setApiKeyError(null);
-    await createOcrService(apiKey);
   };
 
   const handleManualReload = (): void => {
     setBundle(null);
-    setApiKeyError(null);
-    setAppError(null);
+    setHasFailed(false);
     setForceReload((v) => v + 1);
     startInitialization();
   };
@@ -266,9 +228,7 @@ export default function App() {
           updateAnalysisUseCase={bundle.updateAnalysis}
           deleteAnalysisUseCase={bundle.deleteAnalysis}
           analyzePdfUseCase={bundle.analyzePdfUseCase}
-          saveApiKeyUseCase={bundle.saveApiKey}
-          loadApiKeyUseCase={bundle.loadApiKey}
-          deleteApiKeyUseCase={bundle.deleteApiKey}
+          modelSource={bundle.modelSource}
           getLabTestDataUseCase={bundle.getLabTestData}
           calculateStatisticsUseCase={bundle.calculateStatistics}
           resetDatabaseUseCase={bundle.resetDatabase}
@@ -281,14 +241,9 @@ export default function App() {
           retrieveUserProfileUseCase={bundle.retrieveUserProfileUseCase}
           getUserAgeUseCase={bundle.getUserAgeUseCase}
           createAnalysisUseCase={bundle.createAnalysis}
-          isLoading={false}
-          apiKeyError={apiKeyError}
           appError={appError}
           forceReload={forceReload}
-          onApiKeyDeleted={handleApiKeyDeleted}
-          onApiKeySaved={handleApiKeySaved}
           onManualReload={handleManualReload}
-          checkAndLoadApiKey={() => checkAndLoadApiKey(bundle.loadApiKey)}
         />
       )}
     </View>

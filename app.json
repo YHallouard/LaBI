@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -20,11 +19,11 @@
         "NSLocalNetworkUsageDescription": "$(PRODUCT_NAME) uses local network to sync data between devices",
         "NSBonjourServices": [
           "_hemea-sync._tcp."
-        ]
+        ],
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
-      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#2C7BE5"
@@ -72,11 +71,19 @@
         {
           "ios": {
             "useFrameworks": "static",
-            "deploymentTarget": "15.1"
+            "deploymentTarget": "18.0"
+          },
+          "android": {
+            "enableMinifyInReleaseBuilds": false
           }
         }
       ],
-      "@react-native-community/datetimepicker"
-    ]
+      "@react-native-community/datetimepicker",
+      "./plugins/with-hemea-native"
+    ],
+    "locales": {
+      "en": "./locales/en.json",
+      "fr": "./locales/fr.json"
+    }
   }
 }

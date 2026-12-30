@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TextInput,
+  type TextInputInstance,
   TouchableOpacity,
   Modal,
   ActivityIndicator,
@@ -28,6 +29,9 @@ import {
 import { GetReferenceRangeUseCase } from "../../domain/usecases/GetReferenceRangeUseCase";
 import { ResponsiveSectionList } from ".";
 import { colorPalette } from "../../config/themes";
+import { useLanguage } from "../i18n";
+import type { ReadingConfidence } from "../../domain/entities/ReadingConfidence";
+import type { ImportWarning } from "../../domain/entities/ImportWarning";
 
 interface AnalysisEditModalProps {
   visible: boolean;
@@ -37,6 +41,10 @@ interface AnalysisEditModalProps {
   onSave: (analysis: BiologicalAnalysis) => Promise<void>;
   onSaved?: (analysis: BiologicalAnalysis) => void;
   onClose: () => void;
+  /** Confiance de lecture par clé ; rien pour une saisie manuelle. */
+  confidence?: Record<string, ReadingConfidence>;
+  /** Avertissements de lecture affichés avant l'enregistrement. */
+  warnings?: ImportWarning[];
 }
 
 const DecimalInput = ({
@@ -48,7 +56,7 @@ const DecimalInput = ({
   onChangeText: (text: string) => void;
   style?: StyleProp<ViewStyle>;
 }) => {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const handleTextChange = (text: string) => {
     const normalizedText = text.replace(",", ".");
@@ -76,15 +84,42 @@ const DecimalInput = ({
   );
 };
 
+const CONFIDENCE_STYLES = {
+  high: { icon: "checkmark-circle", color: "#1B7A43", background: "#E3F6EA" },
+  medium: { icon: "alert-circle", color: "#8A5A00", background: "#FFF3CD" },
+  low: { icon: "warning", color: "#B3261E", background: "#FDE7E8" },
+} as const;
+
+const ConfidenceBadge = ({ confidence }: { confidence: ReadingConfidence }) => {
+  const { t } = useLanguage();
+  const { icon, color, background } = CONFIDENCE_STYLES[confidence];
+
+  return (
+    <View
+      testID={`confidence-${confidence}`}
+      style={[styles.confidenceBadge, { backgroundColor: background }]}
+    >
+      <Ionicons name={icon} size={14} color={color} />
+      <Text style={[styles.confidenceText, { color }]}>
+        {t.analysis.confidence[confidence]}
+      </Text>
+    </View>
+  );
+};
+
 export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   visible,
   analysis,
-  title = "Edit Analysis",
+  title,
   getReferenceRangeUseCase,
   onSave,
   onSaved,
   onClose,
+  confidence,
+  warnings = [],
 }) => {
+  const { t } = useLanguage();
+
   const [editedValues, setEditedValues] = useState<Record<string, LabValue>>(
     {}
   );
@@ -190,13 +225,6 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
       ...prev,
       [key]: isActive,
     }));
-
-    if (!isActive) {
-      setRawInputs((prev) => ({
-        ...prev,
-        [key]: "",
-      }));
-    }
   };
 
   const getReferenceRange = (labKey: string) => {
@@ -231,7 +259,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
       onClose();
     } catch (err) {
       console.error("Failed to save changes:", err);
-      Alert.alert("Error", "Failed to save changes");
+      Alert.alert(t.common.error, t.analysis.saveError);
     } finally {
       setSaving(false);
     }
@@ -244,11 +272,11 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
   const renderSectionHeader = useCallback(
     (title: string) => (
       <View style={styles.sectionHeaderContainer}>
-        <Text style={styles.sectionHeaderTitle}>{title}</Text>
+        <Text style={styles.sectionHeaderTitle}>{t.lab.category(title)}</Text>
         <View style={styles.sectionHeaderLine} />
       </View>
     ),
-    []
+    [t]
   );
 
   const renderLabValueItem = useCallback(
@@ -264,6 +292,13 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         displayValue.value != null &&
         (displayValue.value < refRange.min ||
           displayValue.value > refRange.max);
+      const readValue = (analysis as any)[labKey] as LabValue | undefined;
+      // Une valeur corrigée à la main n'est plus une valeur lue.
+      const isAsRead =
+        isActive &&
+        displayValue?.value === readValue?.value &&
+        displayValue?.unit === readValue?.unit;
+      const readingConfidence = isAsRead ? confidence?.[labKey] : undefined;
 
       return (
         <View
@@ -273,7 +308,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
           ]}
         >
           <View style={styles.labHeaderRow}>
-            <Text style={styles.labValueName}>{labKey}</Text>
+            <Text style={styles.labValueName}>{t.lab.name(labKey)}</Text>
             <Switch
               value={activeMetrics[labKey]}
               onValueChange={(value) => handleMetricToggle(labKey, value)}
@@ -289,8 +324,14 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
             />
           </View>
 
+          {readingConfidence && (
+            <ConfidenceBadge confidence={readingConfidence} />
+          )}
+
           {!isActive ? (
-            <Text style={styles.notAvailableText}>Non disponible</Text>
+            <Text style={styles.notAvailableText}>
+              {t.analysis.notAvailable}
+            </Text>
           ) : (
             <View>
               <View style={styles.valueRow}>
@@ -308,7 +349,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
 
               {refRange && (
                 <Text style={styles.referenceRange}>
-                  Normal range: {refRange.min.toFixed(2)} -{" "}
+                  {t.analysis.normalRange} {refRange.min.toFixed(2)} -{" "}
                   {refRange.max.toFixed(2)} {LAB_VALUE_UNITS[labKey] || ""}
                 </Text>
               )}
@@ -317,7 +358,15 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
         </View>
       );
     },
-    [editedValues, activeMetrics, rawInputs, editedDate]
+    [
+      editedValues,
+      activeMetrics,
+      rawInputs,
+      editedDate,
+      analysis,
+      confidence,
+      t,
+    ]
   );
 
   const sections = useMemo(
@@ -335,7 +384,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
     []
   );
 
-  const formattedDate = editedDate.toLocaleDateString("fr-FR");
+  const formattedDate = editedDate.toLocaleDateString(t.locale);
 
   return (
     <Modal
@@ -350,10 +399,10 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
       >
         <View style={styles.header}>
           <TouchableOpacity onPress={handleCancel} style={styles.cancelButton}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
           </TouchableOpacity>
 
-          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.title}>{title ?? t.analysis.editTitle}</Text>
 
           <TouchableOpacity
             onPress={handleSave}
@@ -366,7 +415,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                 color={colorPalette.neutral.white}
               />
             ) : (
-              <Text style={styles.saveButtonText}>Save</Text>
+              <Text style={styles.saveButtonText}>{t.common.save}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -393,6 +442,7 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                 testID="dateTimePicker"
                 value={editedDate}
                 mode="date"
+                locale={t.locale}
                 display={Platform.OS === "ios" ? "inline" : "default"}
                 themeVariant="light"
                 onChange={(event, selectedDate) => {
@@ -407,12 +457,32 @@ export const AnalysisEditModal: React.FC<AnalysisEditModalProps> = ({
                   style={styles.iosCloseButton}
                   onPress={() => setShowDatePicker(false)}
                 >
-                  <Text style={styles.iosCloseButtonText}>Done</Text>
+                  <Text style={styles.iosCloseButtonText}>{t.common.done}</Text>
                 </TouchableOpacity>
               )}
             </View>
           )}
         </View>
+
+        {warnings.length > 0 && (
+          <View style={styles.warningsBanner}>
+            <View style={styles.warningsHeader}>
+              <Ionicons
+                name="warning-outline"
+                size={18}
+                color={colorPalette.feedback.warning}
+              />
+              <Text style={styles.warningsTitle}>
+                {t.analysis.verifyBeforeSaving}
+              </Text>
+            </View>
+            {warnings.map((warning, index) => (
+              <Text key={index} style={styles.warningText}>
+                {t.warning(warning)}
+              </Text>
+            ))}
+          </View>
+        )}
 
         <ResponsiveSectionList
           sections={sections}
@@ -564,6 +634,45 @@ const styles = StyleSheet.create({
   outOfRange: {
     borderLeftWidth: 4,
     borderLeftColor: colorPalette.feedback.error,
+  },
+  confidenceBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  confidenceText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  warningsBanner: {
+    backgroundColor: "rgba(255, 193, 7, 0.12)",
+    borderColor: colorPalette.feedback.warning,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    marginHorizontal: 16,
+    marginTop: 12,
+  },
+  warningsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  warningsTitle: {
+    fontSize: 14,
+    fontWeight: "bold",
+    color: colorPalette.neutral.main,
+    marginLeft: 6,
+  },
+  warningText: {
+    fontSize: 12,
+    color: colorPalette.neutral.main,
+    marginTop: 2,
   },
   labHeaderRow: {
     flexDirection: "row",

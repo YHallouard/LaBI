@@ -1,4 +1,5 @@
 import React from "react";
+import { en } from "../../i18n/en";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { AnalysisEditModal } from "../AnalysisEditModal";
 import { BiologicalAnalysis } from "../../../domain/entities/BiologicalAnalysis";
@@ -134,7 +135,9 @@ describe("AnalysisEditModal", () => {
         visible={true}
         analysis={realAnalysis}
         getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-        onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+        onSave={async (a) => {
+          await realUpdateAnalysisUseCase.execute(a);
+        }}
         onSaved={mockOnSave}
         onClose={mockOnClose}
         {...props}
@@ -158,7 +161,9 @@ describe("AnalysisEditModal", () => {
           visible={false}
           analysis={realAnalysis}
           getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-          onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+          onSave={async (a) => {
+            await realUpdateAnalysisUseCase.execute(a);
+          }}
           onSaved={mockOnSave}
           onClose={mockOnClose}
         />
@@ -185,7 +190,7 @@ describe("AnalysisEditModal", () => {
       const { getByText } = renderAnalysisEditModal();
 
       Object.keys(LAB_VALUE_CATEGORIES).forEach((category) => {
-        expect(getByText(category)).toBeTruthy();
+        expect(getByText(en.lab.category(category))).toBeTruthy();
       });
     });
   });
@@ -233,7 +238,7 @@ describe("AnalysisEditModal", () => {
       const hemoglobinItem = getByTestId("item-0-1");
       expect(hemoglobinItem).toBeTruthy();
 
-      expect(getByText("Hémoglobine")).toBeTruthy();
+      expect(getByText("Hemoglobin")).toBeTruthy();
     });
 
     test("should render switches for metric activation", () => {
@@ -375,7 +380,7 @@ describe("AnalysisEditModal", () => {
       expect(glucoseItem).toBeTruthy();
 
       // Should show "Non disponible" text instead of input fields
-      const nonDisponibleTexts = getAllByText("Non disponible");
+      const nonDisponibleTexts = getAllByText("Not available");
       expect(nonDisponibleTexts.length).toBeGreaterThan(0);
     });
 
@@ -451,7 +456,7 @@ describe("AnalysisEditModal", () => {
       const { getByTestId, getAllByText } = renderAnalysisEditModal();
 
       const glucoseItem = getByTestId("item-3-0");
-      const nonDisponibleTexts = getAllByText("Non disponible");
+      const nonDisponibleTexts = getAllByText("Not available");
       expect(nonDisponibleTexts.length).toBeGreaterThan(0);
     });
 
@@ -496,7 +501,9 @@ describe("AnalysisEditModal", () => {
       fireEvent.press(getByText("Save"));
 
       await waitFor(() => {
-        expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: "test-analysis-1" }));
+        expect(onSave).toHaveBeenCalledWith(
+          expect.objectContaining({ id: "test-analysis-1" })
+        );
         expect(mockOnSave).toHaveBeenCalled();
         expect(mockOnClose).toHaveBeenCalled();
       });
@@ -583,7 +590,7 @@ describe("AnalysisEditModal", () => {
       const { getByText } = renderAnalysisEditModal();
 
       Object.keys(LAB_VALUE_CATEGORIES).forEach((category) => {
-        const header = getByText(category);
+        const header = getByText(en.lab.category(category));
         expect(header).toBeTruthy();
       });
     });
@@ -639,7 +646,9 @@ describe("AnalysisEditModal", () => {
           visible={true}
           analysis={newAnalysis}
           getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-          onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+          onSave={async (a) => {
+            await realUpdateAnalysisUseCase.execute(a);
+          }}
           onSaved={mockOnSave}
           onClose={mockOnClose}
         />
@@ -719,7 +728,9 @@ describe("AnalysisEditModal", () => {
           visible={true}
           analysis={realAnalysis}
           getReferenceRangeUseCase={realGetReferenceRangeUseCase}
-          onSave={async (a) => { await realUpdateAnalysisUseCase.execute(a); }}
+          onSave={async (a) => {
+            await realUpdateAnalysisUseCase.execute(a);
+          }}
           onSaved={mockOnSave}
           onClose={mockOnClose}
           {...props}
@@ -994,6 +1005,77 @@ describe("AnalysisEditModal", () => {
       // Verify that the ranges are different (not just default values)
       expect(hemoglobinRange).not.toEqual({ min: 0, max: 0 });
       expect(leucocytesRange).not.toEqual({ min: 0, max: 0 });
+    });
+  });
+
+  describe("Verification flags (import review)", () => {
+    test("should show the reading confidence of each value", () => {
+      const { getByText, getAllByTestId } = renderAnalysisEditModal({
+        confidence: { Hémoglobine: "high", Leucocytes: "low" },
+      });
+
+      expect(getByText("High confidence")).toBeTruthy();
+      expect(getByText("Low confidence")).toBeTruthy();
+      expect(getAllByTestId(/^confidence-/)).toHaveLength(2);
+    });
+
+    test("should drop the confidence of a corrected value", () => {
+      const { getByDisplayValue, queryByText } = renderAnalysisEditModal({
+        confidence: { Hémoglobine: "low" },
+      });
+
+      fireEvent.changeText(getByDisplayValue("14.5"), "13.2");
+
+      expect(queryByText("Low confidence")).toBeNull();
+    });
+
+    test("should keep the value next to its confidence when switched off and on", () => {
+      const { getByTestId, queryByDisplayValue, queryByText } =
+        renderAnalysisEditModal({ confidence: { Hémoglobine: "high" } });
+      const toggle = (value: boolean) =>
+        fireEvent(
+          getByTestId("item-0-1").findByProps({
+            accessibilityRole: "switch",
+          }),
+          "valueChange",
+          value
+        );
+
+      toggle(false);
+      expect(queryByText("High confidence")).toBeNull();
+
+      toggle(true);
+      expect(queryByText("High confidence")).toBeTruthy();
+      expect(queryByDisplayValue("14.5")).toBeTruthy();
+    });
+
+    test("should show no confidence for a manual entry", () => {
+      const { queryAllByTestId } = renderAnalysisEditModal();
+
+      expect(queryAllByTestId(/^confidence-/)).toHaveLength(0);
+    });
+
+    test("should display the warnings banner with each warning", () => {
+      // Given / When
+      const { getByText } = renderAnalysisEditModal({
+        warnings: [
+          { code: "missingDate" },
+          { code: "outOfList", name: "rdw", printed: "12,5 %" },
+        ],
+      });
+
+      // Then
+      expect(getByText("Please verify before saving")).toBeTruthy();
+      expect(getByText(/^No collection date read/)).toBeTruthy();
+      expect(getByText("Out of list: rdw = 12,5 % (not stored)")).toBeTruthy();
+    });
+
+    test("should not display the warnings banner when there are no warnings", () => {
+      // Given / When
+      const { queryByText } = renderAnalysisEditModal({ warnings: [] });
+
+      // Then
+      expect(queryByText("Please verify before saving")).toBeNull();
     });
   });
 });

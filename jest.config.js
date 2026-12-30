@@ -1,6 +1,6 @@
 /** @type {import('ts-jest').JestConfigWithTsJest} */
 module.exports = {
-  preset: 'react-native',
+  preset: '@react-native/jest-preset',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   moduleDirectories: [
     'node_modules',
@@ -22,6 +22,8 @@ module.exports = {
     '^.+\\.(css|less|scss)$': 'identity-obj-proxy',
     '^src/infrastructure/database/DatabaseInitializer$': '<rootDir>/src/infrastructure/database/__mocks__/DatabaseInitializer.ts',
     '^expo-file-system/legacy$': 'expo-file-system',
+    // Reanimated 4.7 appelle du code natif au chargement : sa version web s'en passe.
+    '^\\./initializers$': '<rootDir>/node_modules/react-native-reanimated/src/initializers.ts',
     '^expo-glass-effect$': '<rootDir>/__mocks__/expo-glass-effect.ts'
   }
 }; 

@@ -1,314 +1,133 @@
 import React from "react";
-import { render, act } from "@testing-library/react-native";
-import { View, Text } from "react-native";
-import { TabBarProvider, useTabBar } from "../TabBarContext";
+import { act, renderHook } from "@testing-library/react-native";
+import {
+  TabBarAccessoryContent,
+  TabBarProvider,
+  useTabBarAccessory,
+  useTabBarControls,
+  useTabBarState,
+} from "../TabBarContext";
 
-// Mock react-native-reanimated
-let mockSharedValue = { value: 0 };
-jest.mock("react-native-reanimated", () => ({
-  useSharedValue: jest.fn(() => mockSharedValue),
-  withTiming: jest.fn((value: number) => {
-    mockSharedValue.value = value;
-    return value;
-  }),
+// Un écran monté est ici un écran qui a le focus.
+jest.mock("@react-navigation/native", () => ({
+  useFocusEffect: (effect: () => void) =>
+    jest.requireActual("react").useEffect(effect, [effect]),
 }));
 
-// Test component that uses the TabBar context
-const TestComponent: React.FC = () => {
-  const {
-    leftButtons,
-    rightButtons,
-    isVisible,
-    animatedPosition,
-    setLeftButtons,
-    setRightButtons,
-    clearButtons,
-    hideTabBar,
-    showTabBar,
-  } = useTabBar();
+// Le mock officiel recrée la valeur partagée à chaque rendu.
+jest.mock("react-native-reanimated", () => ({
+  useSharedValue: (value: number) =>
+    jest.requireActual("react").useRef({ value }).current,
+  withTiming: (value: number) => value,
+}));
 
-  return (
-    <View>
-      <Text testID="is-visible">{isVisible.toString()}</Text>
-      <Text testID="animated-position">
-        {animatedPosition.value.toString()}
-      </Text>
-      <View testID="left-buttons">
-        {leftButtons.map((button, index) => (
-          <View key={index} testID={`left-button-${index}`}>
-            {button}
-          </View>
-        ))}
-      </View>
-      <View testID="right-buttons">
-        {rightButtons.map((button, index) => (
-          <View key={index} testID={`right-button-${index}`}>
-            {button}
-          </View>
-        ))}
-      </View>
-      <View testID="controls">
-        <View
-          testID="set-left-buttons"
-          onTouchEnd={() =>
-            setLeftButtons([
-              <Text key="1">Left1</Text>,
-              <Text key="2">Left2</Text>,
-            ])
-          }
-        />
-        <View
-          testID="set-right-buttons"
-          onTouchEnd={() =>
-            setRightButtons([
-              <Text key="1">Right1</Text>,
-              <Text key="2">Right2</Text>,
-            ])
-          }
-        />
-        <View testID="clear-buttons" onTouchEnd={clearButtons} />
-        <View testID="hide-tab-bar" onTouchEnd={hideTabBar} />
-        <View testID="show-tab-bar" onTouchEnd={showTabBar} />
-      </View>
-    </View>
-  );
-};
+const segments = (key: string): TabBarAccessoryContent => ({
+  kind: "segments",
+  segments: [{ key, label: key, selected: true, onPress: jest.fn() }],
+});
 
-const renderWithTabBarProvider = () => {
-  return render(
-    <TabBarProvider>
-      <TestComponent />
-    </TabBarProvider>
-  );
-};
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <TabBarProvider>{children}</TabBarProvider>
+);
+
+const renderTabBar = () =>
+  renderHook(() => ({ ...useTabBarState(), ...useTabBarControls() }), {
+    wrapper,
+  });
 
 describe("TabBarContext", () => {
-  beforeEach(() => {
-    // Reset mock shared value before each test
-    mockSharedValue = { value: 0 };
-  });
-  describe("when TabBarProvider is rendered", () => {
-    test("then it should provide default values", () => {
-      // Given & When
-      const { getByTestId } = renderWithTabBarProvider();
+  test("starts visible, without accessory", () => {
+    const { result } = renderTabBar();
 
-      // Then
-      expect(getByTestId("is-visible")).toHaveTextContent("true");
-      expect(getByTestId("animated-position")).toHaveTextContent("0");
-    });
-
-    test("then it should render children without errors", () => {
-      // Given & When
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // Then
-      expect(getByTestId("is-visible")).toBeTruthy();
-      expect(getByTestId("animated-position")).toBeTruthy();
-      expect(getByTestId("left-buttons")).toBeTruthy();
-      expect(getByTestId("right-buttons")).toBeTruthy();
-      expect(getByTestId("controls")).toBeTruthy();
-    });
+    expect(result.current.isVisible).toBe(true);
+    expect(result.current.accessory).toBeNull();
   });
 
-  describe("when useTabBar is called outside provider", () => {
-    test("then it should throw an error", () => {
-      // Given
-      const TestComponentOutsideProvider = () => {
-        useTabBar();
-        return <View />;
-      };
+  test("hides and shows the bar", () => {
+    const { result } = renderTabBar();
 
-      // When & Then
-      expect(() => {
-        render(<TestComponentOutsideProvider />);
-      }).toThrow("useTabBar must be used within a TabBarProvider");
-    });
+    act(() => result.current.hideTabBar());
+    expect(result.current.isVisible).toBe(false);
+    expect(result.current.animatedPosition.value).toBe(150);
+
+    act(() => result.current.showTabBar());
+    expect(result.current.isVisible).toBe(true);
+    expect(result.current.animatedPosition.value).toBe(0);
   });
 
-  describe("when setLeftButtons is called", () => {
-    test("then it should update left buttons state", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
+  test("only lets the current owner remove the accessory", () => {
+    const { result } = renderTabBar();
+    const charts = segments("charts");
 
-      // When
-      act(() => {
-        getByTestId("set-left-buttons").props.onTouchEnd();
-      });
-
-      // Then
-      expect(getByTestId("left-button-0")).toBeTruthy();
-      expect(getByTestId("left-button-1")).toBeTruthy();
+    act(() => {
+      result.current.setAccessory("details", segments("details"));
+      result.current.setAccessory("charts", charts);
+      result.current.clearAccessory("details");
     });
+    expect(result.current.accessory?.content).toBe(charts);
 
-    test("then it should render the correct number of left buttons", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When
-      act(() => {
-        getByTestId("set-left-buttons").props.onTouchEnd();
-      });
-
-      // Then
-      const leftButtonsContainer = getByTestId("left-buttons");
-      expect(leftButtonsContainer.children).toHaveLength(2);
-    });
+    act(() => result.current.clearAccessory("charts"));
+    expect(result.current.accessory).toBeNull();
   });
 
-  describe("when setRightButtons is called", () => {
-    test("then it should update right buttons state", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
+  test("throws outside the provider", () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
 
-      // When
-      act(() => {
-        getByTestId("set-right-buttons").props.onTouchEnd();
-      });
+    expect(() => renderHook(() => useTabBarState())).toThrow(
+      "useTabBarState must be used within a TabBarProvider"
+    );
+    expect(() => renderHook(() => useTabBarControls())).toThrow(
+      "useTabBarControls must be used within a TabBarProvider"
+    );
 
-      // Then
-      expect(getByTestId("right-button-0")).toBeTruthy();
-      expect(getByTestId("right-button-1")).toBeTruthy();
-    });
-
-    test("then it should render the correct number of right buttons", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When
-      act(() => {
-        getByTestId("set-right-buttons").props.onTouchEnd();
-      });
-
-      // Then
-      const rightButtonsContainer = getByTestId("right-buttons");
-      expect(rightButtonsContainer.children).toHaveLength(2);
-    });
-  });
-
-  describe("when clearButtons is called", () => {
-    test("then it should clear both left and right buttons", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When - First set buttons, then clear them
-      act(() => {
-        getByTestId("set-left-buttons").props.onTouchEnd();
-        getByTestId("set-right-buttons").props.onTouchEnd();
-      });
-
-      act(() => {
-        getByTestId("clear-buttons").props.onTouchEnd();
-      });
-
-      // Then
-      const leftButtonsContainer = getByTestId("left-buttons");
-      const rightButtonsContainer = getByTestId("right-buttons");
-      expect(leftButtonsContainer.children).toHaveLength(0);
-      expect(rightButtonsContainer.children).toHaveLength(0);
-    });
-  });
-
-  describe("when hideTabBar is called", () => {
-    test("then it should set isVisible to false", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When
-      act(() => {
-        getByTestId("hide-tab-bar").props.onTouchEnd();
-      });
-
-      // Then
-      expect(getByTestId("is-visible")).toHaveTextContent("false");
-    });
-
-    test("then it should animate the position to 150", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When
-      act(() => {
-        getByTestId("hide-tab-bar").props.onTouchEnd();
-      });
-
-      // Then
-      expect(getByTestId("animated-position")).toHaveTextContent("150");
-    });
-  });
-
-  describe("when showTabBar is called", () => {
-    test("then it should set isVisible to true", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When - First hide, then show
-      act(() => {
-        getByTestId("hide-tab-bar").props.onTouchEnd();
-      });
-
-      act(() => {
-        getByTestId("show-tab-bar").props.onTouchEnd();
-      });
-
-      // Then
-      expect(getByTestId("is-visible")).toHaveTextContent("true");
-    });
-
-    test("then it should animate the position to 0", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When - First hide, then show
-      act(() => {
-        getByTestId("hide-tab-bar").props.onTouchEnd();
-      });
-
-      act(() => {
-        getByTestId("show-tab-bar").props.onTouchEnd();
-      });
-
-      // Then
-      expect(getByTestId("animated-position")).toHaveTextContent("0");
-    });
-  });
-
-  describe("when multiple operations are performed", () => {
-    test("then it should handle complex state changes correctly", () => {
-      // Given
-      const { getByTestId } = renderWithTabBarProvider();
-
-      // When - Perform multiple operations
-      act(() => {
-        getByTestId("set-left-buttons").props.onTouchEnd();
-        getByTestId("hide-tab-bar").props.onTouchEnd();
-        getByTestId("set-right-buttons").props.onTouchEnd();
-        getByTestId("show-tab-bar").props.onTouchEnd();
-        getByTestId("clear-buttons").props.onTouchEnd();
-      });
-
-      // Then
-      expect(getByTestId("is-visible")).toHaveTextContent("true");
-      expect(getByTestId("animated-position")).toHaveTextContent("0");
-      expect(getByTestId("left-buttons").children).toHaveLength(0);
-      expect(getByTestId("right-buttons").children).toHaveLength(0);
-    });
-  });
-
-  describe("when TabBarProvider receives children", () => {
-    test("then it should render children correctly", () => {
-      // Given
-      const TestChild = () => <Text testID="test-child">Child Component</Text>;
-
-      // When
-      const { getByTestId } = render(
-        <TabBarProvider>
-          <TestChild />
-        </TabBarProvider>
-      );
-
-      // Then
-      expect(getByTestId("test-child")).toBeTruthy();
-      expect(getByTestId("test-child")).toHaveTextContent("Child Component");
-    });
+    jest.restoreAllMocks();
   });
 });
+
+describe("useTabBarAccessory", () => {
+  const renderScreen = (initial: TabBarAccessoryContent | null) =>
+    renderHook(
+      ({ content }: { content: TabBarAccessoryContent | null }) => {
+        useTabBarAccessory(content);
+        return useTabBarState().accessory;
+      },
+      { wrapper, initialProps: { content: initial } }
+    );
+
+  test("shows, updates and removes the accessory of the screen", () => {
+    const first = segments("a");
+    const second = segments("b");
+    const { result, rerender } = renderScreen(first);
+    const owner = result.current?.owner;
+    expect(result.current?.content).toBe(first);
+
+    rerender({ content: second });
+    expect(result.current).toEqual({ owner, content: second });
+
+    rerender({ content: null });
+    expect(result.current).toBeNull();
+  });
+
+  test("removes the accessory when the screen goes away", () => {
+    const content = segments("a");
+    const Screen = () => {
+      useTabBarAccessory(content);
+      return null;
+    };
+    const { result, rerender } = renderHook(() => useTabBarState().accessory, {
+      wrapper: ({ children }: { children: React.ReactNode }) => (
+        <TabBarProvider>
+          {showScreen && <Screen />}
+          {children}
+        </TabBarProvider>
+      ),
+    });
+    expect(result.current?.content).toBe(content);
+
+    showScreen = false;
+    rerender({});
+    expect(result.current).toBeNull();
+  });
+});
+
+let showScreen = true;

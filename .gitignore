@@ -39,6 +39,8 @@ yarn-error.*
 # ios and android
 ios/*
 android/*
+# sauf le script que Xcode Cloud doit trouver après le clone
+!ios/ci_scripts/
 
 # cursor
 .cursor/*
@@ -47,3 +49,6 @@ android/*
 .stryker-tmp/*
 reports/**
 coverage/*
+
+# modèle de lecture, rempli par `npm run model`
+modules/reading-model/ios/model/

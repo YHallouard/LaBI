@@ -6,12 +6,11 @@ export type HomeStackParamList = {
   HelpCenterScreen: undefined;
   PrivacySecurityScreen: undefined;
   PrivacyPolicyWebView: undefined;
-  MistralApiKeyTutorial: undefined;
   AboutScreen: undefined;
-  ApiKeySettingsScreen: undefined;
   DatabaseSettingsScreen: undefined;
   ProfileScreen: undefined;
   SyncScreen: undefined;
+  LanguageSettingsScreen: undefined;
 };
 
 export type ChartStackParamList = {
@@ -21,6 +20,7 @@ export type ChartStackParamList = {
 export type UploadStackParamList = {
   UploadScreen: undefined;
   AiImportScreen: undefined;
+  AIImportScreen: undefined;
 };
 
 export type RootTabParamList = {

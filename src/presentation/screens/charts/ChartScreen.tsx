@@ -39,7 +39,6 @@ import { CalculateStatisticsUseCase } from "../../../domain/usecases/CalculateSt
 import {
   LAB_VALUE_UNITS,
   LAB_VALUE_CATEGORIES,
-  LAB_VALUE_EXPLANATIONS,
 } from "../../../config/LabConfig";
 import { GetReferenceRangeUseCase } from "../../../domain/usecases/GetReferenceRangeUseCase";
 import { CreateLinePathUseCase } from "../../../domain/usecases/CreateLinePathUseCase";
@@ -55,13 +54,17 @@ import {
   glass,
   generateAlpha,
 } from "../../../config/themes";
-import { useTimeRange } from "../../contexts/TimeRangeContext";
+import { TimeRangeOption, useTimeRange } from "../../contexts/TimeRangeContext";
 import {
-  TimeRangeOption,
-  TimeRangeSegmentedPill,
-} from "../../components/TimeRangeSegmentedPill";
+  TabBarAccessoryContent,
+  useTabBarAccessory,
+} from "../../contexts/TabBarContext";
+import { useAccessoryBottomInset } from "../../components/TabBarAccessory";
 import { SearchBar } from "../../components/SearchBar";
 import { GlassCard } from "../../components/glass";
+import { useLanguage, type Translations } from "../../i18n";
+
+const TIME_RANGES: TimeRangeOption[] = ["1y", "3y", "5y", "Max"];
 
 type ChartScreenProps = {
   getAnalysesUseCase: GetAnalysesUseCase;
@@ -111,12 +114,16 @@ const normalizeText = (text: string): string => {
     .replace(/[\u0300-\u036f]/g, "");
 };
 
-const isTextMatch = (searchQuery: string, labKey: string): boolean => {
+const isTextMatch = (
+  searchQuery: string,
+  labKey: string,
+  lab: Translations["lab"]
+): boolean => {
   if (searchQuery === "") return true;
 
   const normalizedQuery = normalizeText(searchQuery);
-  const normalizedLabKey = normalizeText(labKey);
-  const explanation = LAB_VALUE_EXPLANATIONS[labKey];
+  const normalizedLabKey = normalizeText(lab.name(labKey));
+  const explanation = lab.explanation(labKey);
   const normalizedExplanation = explanation ? normalizeText(explanation) : "";
 
   return (
@@ -136,6 +143,8 @@ export const ChartItem: React.FC<ChartItemProps> = ({
   showStats = true,
   showInfoButton = true,
 }) => {
+  const { t } = useLanguage();
+
   const [showExplanation, setShowExplanation] = useState<boolean>(false);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
 
@@ -323,7 +332,7 @@ export const ChartItem: React.FC<ChartItemProps> = ({
         <GlassCard style={styles.chartCard}>
           <View style={styles.metricIdentifier}>
             <View style={styles.metricNameContainer}>
-              <Text style={styles.metricName}>{labKey}</Text>
+              <Text style={styles.metricName}>{t.lab.name(labKey)}</Text>
             </View>
             {showInfoButton && (
               <TouchableOpacity
@@ -342,8 +351,8 @@ export const ChartItem: React.FC<ChartItemProps> = ({
           {showExplanation && (
             <View style={styles.explanationContainer}>
               <Text style={styles.explanationText}>
-                {LAB_VALUE_EXPLANATIONS[labKey] ||
-                  `No explanation available for ${labKey}`}
+                {t.lab.explanation(labKey) ||
+                  t.charts.noExplanation(t.lab.name(labKey))}
               </Text>
             </View>
           )}
@@ -409,10 +418,14 @@ export const ChartItem: React.FC<ChartItemProps> = ({
 
       {showStats && (
         <View style={styles.statsContainer}>
-          {renderStatCard("Latest", latestValue, data[data.length - 1].date)}
-          {renderStatCard("Average", averageValue)}
           {renderStatCard(
-            "Max",
+            t.charts.latest,
+            latestValue,
+            data[data.length - 1].date
+          )}
+          {renderStatCard(t.charts.average, averageValue)}
+          {renderStatCard(
+            t.charts.max,
             maxPointValue,
             data[values.indexOf(maxPointValue)].date
           )}
@@ -428,40 +441,44 @@ const ChartLegend = ({
 }: {
   latestRefRange: { min: number; max: number };
   unit: string;
-}) => (
-  <View style={styles.referenceLegend}>
-    <View style={styles.legendRow}>
-      <View style={styles.legendItem}>
-        <View
-          style={[
-            styles.legendColor,
-            { backgroundColor: theme.chart.point.alert.fill },
-          ]}
-        />
-        <View
-          style={[
-            styles.legendColor,
-            { backgroundColor: theme.chart.point.normal.fill },
-          ]}
-        />
-        <Text style={styles.legendText}>Measured Value</Text>
+}) => {
+  const { t } = useLanguage();
+
+  return (
+    <View style={styles.referenceLegend}>
+      <View style={styles.legendRow}>
+        <View style={styles.legendItem}>
+          <View
+            style={[
+              styles.legendColor,
+              { backgroundColor: theme.chart.point.alert.fill },
+            ]}
+          />
+          <View
+            style={[
+              styles.legendColor,
+              { backgroundColor: theme.chart.point.normal.fill },
+            ]}
+          />
+          <Text style={styles.legendText}>{t.charts.measuredValue}</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View
+            style={[
+              styles.legendColor,
+              { backgroundColor: colorPalette.feedback.success },
+            ]}
+          />
+          <Text style={styles.legendText}>{t.charts.normalRange}</Text>
+        </View>
       </View>
-      <View style={styles.legendItem}>
-        <View
-          style={[
-            styles.legendColor,
-            { backgroundColor: colorPalette.feedback.success },
-          ]}
-        />
-        <Text style={styles.legendText}>Normal Range</Text>
-      </View>
+      <Text style={styles.rangeText}>
+        {t.charts.currentNormalRange} {latestRefRange.min.toFixed(1)} -{" "}
+        {latestRefRange.max.toFixed(1)} {unit}
+      </Text>
     </View>
-    <Text style={styles.rangeText}>
-      Current normal range: {latestRefRange.min.toFixed(1)} -{" "}
-      {latestRefRange.max.toFixed(1)} {unit}
-    </Text>
-  </View>
-);
+  );
+};
 
 export const ChartScreen: React.FC<ChartScreenProps> = ({
   getAnalysesUseCase,
@@ -470,6 +487,8 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
   getReferenceRangeUseCase,
   navigation,
 }) => {
+  const { t } = useLanguage();
+
   const insets = useSafeAreaInsets();
   const [analyses, setAnalyses] = useState<BiologicalAnalysis[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -561,7 +580,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
       await getReferenceRangeUseCase.initialize();
       loadAnalyses();
     } catch {
-      setError("Failed to initialize reference range service");
+      setError(t.charts.rangeServiceError);
     }
   };
 
@@ -574,7 +593,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
       setAnalyses(result);
       setError(null);
     } catch {
-      setError("Failed to load analyses");
+      setError(t.analysis.loadAllError);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -589,12 +608,12 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
   const getLabTestData = useCallback(
     (labKey: string): DataPoint[] => {
       if (!getLabTestDataUseCase) {
-        setError("GetLabTestDataUseCase is undefined");
+        setError(t.common.notInitialized);
         return getFallbackLabTestData(labKey);
       }
       return getLabTestDataUseCase.execute(analyses, labKey);
     },
-    [analyses, getLabTestDataUseCase]
+    [analyses, getLabTestDataUseCase, t]
   );
 
   const getFallbackLabTestData = (labKey: string): DataPoint[] => {
@@ -662,7 +681,8 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
         })
         .filter((item) => item.filteredData.length >= 2)
         .filter(
-          (item) => searchQuery === "" || isTextMatch(searchQuery, item.labKey)
+          (item) =>
+            searchQuery === "" || isTextMatch(searchQuery, item.labKey, t.lab)
         );
 
       if (categoryData.length > 0) {
@@ -677,6 +697,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
     searchQuery,
     getLabTestData,
     getFilteredDataByTimeRange,
+    t,
   ]);
 
   const renderSectionHeader = useCallback(
@@ -690,12 +711,12 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
           ]}
           style={styles.sectionHeaderGradientOverlay}
         >
-          <Text style={styles.sectionHeaderTitle}>{title}</Text>
+          <Text style={styles.sectionHeaderTitle}>{t.lab.category(title)}</Text>
           <View style={styles.sectionHeaderLine} />
         </LinearGradient>
       </View>
     ),
-    []
+    [t]
   );
 
   const renderChartItem = useCallback(
@@ -736,6 +757,27 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
     []
   );
 
+  const hasCharts = !loading && !error && analyses.length >= 2;
+  const accessory = useMemo<TabBarAccessoryContent | null>(
+    () =>
+      hasCharts
+        ? {
+            kind: "segments",
+            segments: TIME_RANGES.map((value) => ({
+              key: value,
+              label: t.charts.ranges[value],
+              accessibilityLabel:
+                value === "Max" ? t.charts.allPeriod : t.charts.ranges[value],
+              selected: value === selectedTimeRange,
+              onPress: () => setSelectedTimeRange(value),
+            })),
+          }
+        : null,
+    [hasCharts, selectedTimeRange, setSelectedTimeRange, t]
+  );
+  useTabBarAccessory(accessory);
+  const bottomInset = useAccessoryBottomInset();
+
   if (loading && !refreshing) {
     return renderLoadingScreen();
   }
@@ -759,18 +801,16 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
         >
           <View style={{ paddingTop: headerHeight, paddingHorizontal: 10 }}>
             <View style={{ paddingTop: 12 }}>
-              <TimeRangeSegmentedPill
-                selectedTimeRange={selectedTimeRange}
-                onSelectTimeRange={setSelectedTimeRange}
-              />
               <SearchBar
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Search charts..."
+                placeholder={t.charts.search}
               />
             </View>
           </View>
-          <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, paddingBottom: bottomInset }}
+          >
             {searchQuery.length > 0 ? (
               <NoSearchResultsEmptyState searchQuery={searchQuery} />
             ) : (
@@ -794,6 +834,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
             styles.chartsContainer,
             { paddingTop: headerHeight },
           ]}
+          bottomInset={bottomInset}
           maxColumns={2}
           thresholds={{ twoColumns: 1000 }}
           contentInsetAdjustmentBehavior="never"
@@ -801,14 +842,10 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
           stickySectionHeadersEnabled={true}
           ListHeaderComponent={
             <View style={{ paddingTop: 12 }}>
-              <TimeRangeSegmentedPill
-                selectedTimeRange={selectedTimeRange}
-                onSelectTimeRange={setSelectedTimeRange}
-              />
               <SearchBar
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Search charts..."
+                placeholder={t.charts.search}
               />
             </View>
           }
@@ -818,7 +855,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
               onRefresh={onRefresh}
               colors={[colorPalette.feedback.info]}
               tintColor={colorPalette.feedback.info}
-              title="Pull to refresh..."
+              title={t.common.pullToRefresh}
               titleColor={colorPalette.neutral.light}
             />
           }
@@ -832,7 +869,7 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
       <ScreenLayout>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colorPalette.primary.main} />
-          <Text style={styles.loadingText}>Loading charts...</Text>
+          <Text style={styles.loadingText}>{t.charts.loading}</Text>
         </View>
       </ScreenLayout>
     );
@@ -854,8 +891,8 @@ export const ChartScreen: React.FC<ChartScreenProps> = ({
         <EmptyState
           /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
           navigation={navigation as any}
-          message="Insufficient Data"
-          subMessage="Upload at least 2 reports to see a chart"
+          message={t.charts.insufficientTitle}
+          subMessage={t.charts.insufficientHint}
           iconName="stats-chart-outline"
         />
       </ScreenLayout>
@@ -869,34 +906,40 @@ type NoDataEmptyStateProps = {
 
 const NoDataEmptyState: React.FC<NoDataEmptyStateProps> = ({
   selectedTimeRange,
-}) => (
-  <View style={styles.emptyStateContainer}>
-    <View style={styles.emptyStateContent}>
-      <View style={styles.emptyStateIconContainer}>
-        <Ionicons
-          name="time-outline"
-          size={60}
-          color={colorPalette.neutral.white}
-        />
-      </View>
-      <Text style={styles.emptyStateTitle}>No Data Available</Text>
-      <Text style={styles.emptyStateDescription}>
-        There are no charts to display for the selected time period.
-      </Text>
-      <View style={styles.timeRangeInfo}>
-        <Text style={styles.currentTimeRangeLabel}>
-          Current time range:{" "}
-          <Text style={styles.currentTimeRangeValue}>{selectedTimeRange}</Text>
+}) => {
+  const { t } = useLanguage();
+
+  return (
+    <View style={styles.emptyStateContainer}>
+      <View style={styles.emptyStateContent}>
+        <View style={styles.emptyStateIconContainer}>
+          <Ionicons
+            name="time-outline"
+            size={60}
+            color={colorPalette.neutral.white}
+          />
+        </View>
+        <Text style={styles.emptyStateTitle}>{t.charts.noDataTitle}</Text>
+        <Text style={styles.emptyStateDescription}>
+          {t.charts.noDataDescription}
         </Text>
-      </View>
-      <View style={styles.emptyStateActionContainer}>
-        <Text style={styles.emptyStateActionLabel}>
-          Try selecting a different time range.
-        </Text>
+        <View style={styles.timeRangeInfo}>
+          <Text style={styles.currentTimeRangeLabel}>
+            {t.charts.currentRange}{" "}
+            <Text style={styles.currentTimeRangeValue}>
+              {t.charts.ranges[selectedTimeRange]}
+            </Text>
+          </Text>
+        </View>
+        <View style={styles.emptyStateActionContainer}>
+          <Text style={styles.emptyStateActionLabel}>
+            {t.charts.tryOtherRange}
+          </Text>
+        </View>
       </View>
     </View>
-  </View>
-);
+  );
+};
 
 type NoSearchResultsEmptyStateProps = {
   searchQuery: string;
@@ -904,36 +947,40 @@ type NoSearchResultsEmptyStateProps = {
 
 const NoSearchResultsEmptyState: React.FC<NoSearchResultsEmptyStateProps> = ({
   searchQuery,
-}) => (
-  <View style={styles.emptyStateContainer}>
-    <View style={styles.emptyStateContent}>
-      <View style={styles.emptyStateIconContainer}>
-        <Ionicons
-          name="search-outline"
-          size={60}
-          color={colorPalette.neutral.white}
-        />
-      </View>
-      <Text style={styles.emptyStateTitle}>No Results Found</Text>
-      <Text style={styles.emptyStateDescription}>
-        No charts match your search criteria.
-      </Text>
-      <View style={styles.timeRangeInfo}>
-        <Text style={styles.currentTimeRangeLabel}>
-          Search query:{" "}
-          <Text style={styles.currentTimeRangeValue}>
-            &quot;{searchQuery}&quot;
+}) => {
+  const { t } = useLanguage();
+
+  return (
+    <View style={styles.emptyStateContainer}>
+      <View style={styles.emptyStateContent}>
+        <View style={styles.emptyStateIconContainer}>
+          <Ionicons
+            name="search-outline"
+            size={60}
+            color={colorPalette.neutral.white}
+          />
+        </View>
+        <Text style={styles.emptyStateTitle}>{t.charts.noResultsTitle}</Text>
+        <Text style={styles.emptyStateDescription}>
+          {t.charts.noResultsDescription}
+        </Text>
+        <View style={styles.timeRangeInfo}>
+          <Text style={styles.currentTimeRangeLabel}>
+            {t.charts.query}{" "}
+            <Text style={styles.currentTimeRangeValue}>
+              &quot;{searchQuery}&quot;
+            </Text>
           </Text>
-        </Text>
-      </View>
-      <View style={styles.emptyStateActionContainer}>
-        <Text style={styles.emptyStateActionLabel}>
-          Try a different search term or clear the search.
-        </Text>
+        </View>
+        <View style={styles.emptyStateActionContainer}>
+          <Text style={styles.emptyStateActionLabel}>
+            {t.charts.tryOtherQuery}
+          </Text>
+        </View>
       </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   centered: {

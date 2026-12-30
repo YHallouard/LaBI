@@ -18,6 +18,7 @@ import DraggableFlatList, {
 } from "react-native-draggable-flatlist";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SearchBar } from "./SearchBar";
+import { useLanguage } from "../i18n";
 
 interface PinnedItemsModalProps {
   isVisible: boolean;
@@ -32,6 +33,8 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
   pinnedItems: initialPinnedItems,
   onSave,
 }) => {
+  const { t } = useLanguage();
+
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -39,9 +42,14 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
     if (!searchQuery) return LAB_VALUE_KEYS;
     const q = searchQuery.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     return LAB_VALUE_KEYS.filter((key) =>
-      key.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q)
+      t.lab
+        .name(key)
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .includes(q)
     );
-  }, [searchQuery]);
+  }, [searchQuery, t]);
 
   useEffect(() => {
     setSelectedItems(initialPinnedItems);
@@ -94,7 +102,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
               limitReached && { color: colorPalette.neutral.lighter },
             ]}
           >
-            {item}
+            {t.lab.name(item)}
           </Text>
         </TouchableOpacity>
       </View>
@@ -118,7 +126,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
         ]}
         onLongPress={drag}
       >
-        <Text style={styles.selectedItemText}>{item}</Text>
+        <Text style={styles.selectedItemText}>{t.lab.name(item)}</Text>
         <Ionicons
           name="reorder-three"
           size={28}
@@ -142,7 +150,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
             intensity={40}
             tint="dark"
             style={styles.backdrop}
-            experimentalBlurMethod="dimezisBlurView"
+            blurMethod="dimezisBlurView"
           />
         ) : (
           <View
@@ -154,7 +162,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
         >
           <View style={[StyleSheet.absoluteFill, styles.safeAreaFallback]} />
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Épingler des métriques</Text>
+            <Text style={styles.headerTitle}>{t.pinned.title}</Text>
             <TouchableOpacity onPress={onClose}>
               <Ionicons
                 name="close"
@@ -165,7 +173,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
           </View>
 
           <View style={styles.listContainer}>
-            <Text style={styles.listTitle}>Métriques sélectionnées</Text>
+            <Text style={styles.listTitle}>{t.pinned.selected}</Text>
             <DraggableFlatList
               data={selectedItems}
               renderItem={renderSelectedItem}
@@ -177,11 +185,11 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
           <View style={styles.separator} />
 
           <View style={styles.listContainer}>
-            <Text style={styles.listTitle}>Toutes les métriques</Text>
+            <Text style={styles.listTitle}>{t.pinned.all}</Text>
             <SearchBar
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Filtrer les métriques..."
+              placeholder={t.pinned.filter}
               style={styles.searchBar}
             />
             <FlatList
@@ -193,7 +201,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
 
           <View style={styles.footer}>
             <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-              <Text style={styles.saveButtonText}>Enregistrer</Text>
+              <Text style={styles.saveButtonText}>{t.common.save}</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -204,7 +212,7 @@ export const PinnedItemsModal: React.FC<PinnedItemsModalProps> = ({
 
 const styles = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   safeArea: {
     flex: 1,

@@ -11,6 +11,7 @@ import { ResetDatabaseUseCase } from "../../../application/usecases/ResetDatabas
 import { Ionicons } from "@expo/vector-icons";
 import { ScreenLayout } from "../../components/ScreenLayout";
 import { colorPalette, generateAlpha } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
 type DatabaseSettingsScreenProps = {
   resetDatabaseUseCase: ResetDatabaseUseCase;
@@ -21,6 +22,8 @@ export const DatabaseSettingsScreen: React.FC<DatabaseSettingsScreenProps> = ({
   resetDatabaseUseCase,
   onManualReload,
 }) => {
+  const { t } = useLanguage();
+
   const [isResetting, setIsResetting] = useState<boolean>(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -29,19 +32,20 @@ export const DatabaseSettingsScreen: React.FC<DatabaseSettingsScreenProps> = ({
     setIsResetting(true);
     try {
       await resetDatabaseUseCase.execute();
-      setSuccessMessage("Database reset completed.");
+      setSuccessMessage(t.database.completed);
 
       setTimeout(() => {
-        triggerReload("Database reset, reloading app...");
+        triggerReload(t.database.reloading);
       }, 1000);
     } catch (error) {
       const errorMessage =
-        error instanceof Error
-          ? `Error: ${error.message}`
-          : "Unknown error occurred";
+        error instanceof Error ? error.message : t.common.unknownError;
 
       console.error("Database reset error:", error);
-      Alert.alert("Reset Failed", `Failed to reset database: ${errorMessage}`);
+      Alert.alert(
+        t.database.failedTitle,
+        t.database.failedMessage(errorMessage)
+      );
     } finally {
       setIsResetting(false);
     }
@@ -61,14 +65,14 @@ export const DatabaseSettingsScreen: React.FC<DatabaseSettingsScreenProps> = ({
   };
 
   const confirmDatabaseReset = () => {
-    Alert.alert(
-      "Confirm Reset",
-      "This will delete all your analyses. This action cannot be undone. Are you sure?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Reset", style: "destructive", onPress: resetDatabase },
-      ]
-    );
+    Alert.alert(t.database.confirmTitle, t.database.confirmMessage, [
+      { text: t.common.cancel, style: "cancel" },
+      {
+        text: t.database.confirm,
+        style: "destructive",
+        onPress: resetDatabase,
+      },
+    ]);
   };
 
   return (
@@ -99,11 +103,8 @@ export const DatabaseSettingsScreen: React.FC<DatabaseSettingsScreenProps> = ({
             </View>
           )}
 
-          <Text style={styles.sectionTitle}>Database Management</Text>
-          <Text style={styles.description}>
-            Reset the database to remove all analyses. This action cannot be
-            undone.
-          </Text>
+          <Text style={styles.sectionTitle}>{t.database.title}</Text>
+          <Text style={styles.description}>{t.database.description}</Text>
 
           <View style={styles.warningContainer}>
             <Ionicons
@@ -112,14 +113,11 @@ export const DatabaseSettingsScreen: React.FC<DatabaseSettingsScreenProps> = ({
               color={colorPalette.feedback.error}
               style={styles.warningIcon}
             />
-            <Text style={styles.warningText}>
-              Resetting the database will permanently delete all your analyses
-              and reports.
-            </Text>
+            <Text style={styles.warningText}>{t.database.warning}</Text>
           </View>
 
           <Button
-            title={isResetting ? "Resetting..." : "Reset Database"}
+            title={isResetting ? t.database.resetting : t.database.reset}
             onPress={confirmDatabaseReset}
             color={colorPalette.feedback.error}
             disabled={isResetting}

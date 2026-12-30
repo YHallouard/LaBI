@@ -22,6 +22,7 @@ import { SaveUserProfileUseCase } from "../../domain/usecases/SaveUserProfileUse
 import { RepositoryFactory } from "../../infrastructure/repositories/RepositoryFactory";
 import { UserProfileRepository } from "../../ports/repositories/UserProfileRepository";
 import { colorPalette, generateAlpha } from "../../config/themes";
+import { useLanguage } from "../i18n";
 
 type CreateProfileModalProps = {
   visible: boolean;
@@ -32,6 +33,8 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
   visible,
   onProfileCreated,
 }) => {
+  const { t } = useLanguage();
+
   const [profile, setProfile] = useState<UserProfile>({
     id: "",
     firstName: "",
@@ -61,8 +64,8 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
         setSaveUserProfileUseCase(new SaveUserProfileUseCase(repository));
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : "Unknown error";
-        Alert.alert("Repository Initialization Error", errorMessage);
+          error instanceof Error ? error.message : t.common.unknownError;
+        Alert.alert(t.profile.repositoryError, errorMessage);
       } finally {
         setIsInitializing(false);
       }
@@ -73,7 +76,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const saveProfile = async () => {
     if (!userProfileRepository || !saveUserProfileUseCase) {
-      Alert.alert("Error", "Repository not initialized");
+      Alert.alert(t.common.error, t.profile.repositoryNotReady);
       return;
     }
 
@@ -107,7 +110,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
   };
 
   const showSuccessAndNotifyCreation = () => {
-    setSuccessMessage("Profile saved successfully");
+    setSuccessMessage(t.profile.saved);
     scheduleSuccessMessageDismissal();
     scheduleProfileCreatedCallback();
   };
@@ -124,8 +127,8 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const handleSaveError = (error: unknown) => {
     const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
-    Alert.alert("Error", `Could not save profile data: ${errorMessage}`);
+      error instanceof Error ? error.message : t.common.unknownError;
+    Alert.alert(t.common.error, t.profile.saveError(errorMessage));
   };
 
   const isProfileValid = (): boolean => {
@@ -139,7 +142,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const isFirstNameValid = (): boolean => {
     if (!profile.firstName.trim()) {
-      Alert.alert("Error", "First name cannot be empty");
+      Alert.alert(t.common.error, t.profile.firstNameRequired);
       return false;
     }
     return true;
@@ -147,7 +150,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const isLastNameValid = (): boolean => {
     if (!profile.lastName.trim()) {
-      Alert.alert("Error", "Last name cannot be empty");
+      Alert.alert(t.common.error, t.profile.lastNameRequired);
       return false;
     }
     return true;
@@ -155,7 +158,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const isBirthDateValid = (): boolean => {
     if (!profile.birthDate) {
-      Alert.alert("Error", "Date of birth is required");
+      Alert.alert(t.common.error, t.profile.birthDateRequired);
       return false;
     }
     return true;
@@ -163,7 +166,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const isGenderSelected = (): boolean => {
     if (!profile.gender) {
-      Alert.alert("Error", "Please select a gender");
+      Alert.alert(t.common.error, t.profile.genderRequired);
       return false;
     }
     return true;
@@ -181,10 +184,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (status !== "granted") {
-      Alert.alert(
-        "Permission Denied",
-        "We need camera roll permission to upload a profile picture"
-      );
+      Alert.alert(t.profile.permissionTitle, t.profile.permissionMessage);
       return false;
     }
     return true;
@@ -237,14 +237,14 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
   };
 
   const formatBirthDate = (date?: Date): string => {
-    if (!date) return "Select Date";
+    if (!date) return t.profile.selectDate;
 
     const options: Intl.DateTimeFormatOptions = {
       year: "numeric",
       month: "long",
       day: "numeric",
     };
-    return date.toLocaleDateString(undefined, options);
+    return date.toLocaleDateString(t.locale, options);
   };
 
   const calculateAge = (birthDate: Date): number => {
@@ -298,7 +298,7 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                 size="large"
                 color={colorPalette.primary.main}
               />
-              <Text style={styles.loadingText}>Initializing...</Text>
+              <Text style={styles.loadingText}>{t.profile.initializing}</Text>
             </View>
           ) : (
             <ScrollView contentContainerStyle={styles.container}>
@@ -336,15 +336,16 @@ export const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
   );
 };
 
-const HeaderSection = () => (
-  <>
-    <Text style={styles.title}>Create Your Profile</Text>
-    <Text style={styles.subtitle}>
-      Please complete your profile to continue. This information is used to
-      calculate appropriate reference ranges for your lab tests.
-    </Text>
-  </>
-);
+const HeaderSection = () => {
+  const { t } = useLanguage();
+
+  return (
+    <>
+      <Text style={styles.title}>{t.profile.createTitle}</Text>
+      <Text style={styles.subtitle}>{t.profile.createSubtitle}</Text>
+    </>
+  );
+};
 
 const SuccessMessageDisplay = ({ message }: { message: string }) => (
   <View style={styles.successMessageContainer}>
@@ -365,6 +366,8 @@ const ProfileImageSection = ({
   profile: UserProfile;
   onPickImage: () => void;
 }) => {
+  const { t } = useLanguage();
+
   const renderProfileImage = () => {
     if (profile.profileImage) {
       return (
@@ -392,7 +395,7 @@ const ProfileImageSection = ({
           size={24}
           color={colorPalette.primary.main}
         />
-        <Text style={styles.changeImageText}>Add Photo</Text>
+        <Text style={styles.changeImageText}>{t.profile.addPhoto}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -439,36 +442,40 @@ const PersonalInformationSection = ({
   onDatePickerDismiss: () => void;
   onSelectMale: () => void;
   onSelectFemale: () => void;
-}) => (
-  <View style={styles.section}>
-    <View style={styles.sectionHeaderRow}>
-      <Text style={styles.sectionTitle}>Personal Information</Text>
+}) => {
+  const { t } = useLanguage();
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeaderRow}>
+        <Text style={styles.sectionTitle}>{t.profile.personalInformation}</Text>
+      </View>
+
+      <NameInputFields
+        firstName={profile.firstName}
+        lastName={profile.lastName}
+        onFirstNameChange={onFirstNameChange}
+        onLastNameChange={onLastNameChange}
+      />
+
+      <DateOfBirthField
+        birthDateFormatted={birthDateFormatted}
+        age={age}
+        onOpenDatePicker={onOpenDatePicker}
+        showDatePicker={showDatePicker}
+        birthDate={profile.birthDate}
+        onDateChange={onDateChange}
+        onDatePickerDismiss={onDatePickerDismiss}
+      />
+
+      <GenderSelectionField
+        selectedGender={profile.gender}
+        onSelectMale={onSelectMale}
+        onSelectFemale={onSelectFemale}
+      />
     </View>
-
-    <NameInputFields
-      firstName={profile.firstName}
-      lastName={profile.lastName}
-      onFirstNameChange={onFirstNameChange}
-      onLastNameChange={onLastNameChange}
-    />
-
-    <DateOfBirthField
-      birthDateFormatted={birthDateFormatted}
-      age={age}
-      onOpenDatePicker={onOpenDatePicker}
-      showDatePicker={showDatePicker}
-      birthDate={profile.birthDate}
-      onDateChange={onDateChange}
-      onDatePickerDismiss={onDatePickerDismiss}
-    />
-
-    <GenderSelectionField
-      selectedGender={profile.gender}
-      onSelectMale={onSelectMale}
-      onSelectFemale={onSelectFemale}
-    />
-  </View>
-);
+  );
+};
 
 const NameInputFields = ({
   firstName,
@@ -480,29 +487,33 @@ const NameInputFields = ({
   lastName: string;
   onFirstNameChange: (text: string) => void;
   onLastNameChange: (text: string) => void;
-}) => (
-  <>
-    <View style={styles.inputGroup}>
-      <Text style={styles.label}>First Name</Text>
-      <TextInput
-        style={styles.input}
-        value={firstName}
-        onChangeText={onFirstNameChange}
-        placeholder="Enter your first name"
-      />
-    </View>
+}) => {
+  const { t } = useLanguage();
 
-    <View style={styles.inputGroup}>
-      <Text style={styles.label}>Last Name</Text>
-      <TextInput
-        style={styles.input}
-        value={lastName}
-        onChangeText={onLastNameChange}
-        placeholder="Enter your last name"
-      />
-    </View>
-  </>
-);
+  return (
+    <>
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>{t.profile.firstName}</Text>
+        <TextInput
+          style={styles.input}
+          value={firstName}
+          onChangeText={onFirstNameChange}
+          placeholder={t.profile.firstNamePlaceholder}
+        />
+      </View>
+
+      <View style={styles.inputGroup}>
+        <Text style={styles.label}>{t.profile.lastName}</Text>
+        <TextInput
+          style={styles.input}
+          value={lastName}
+          onChangeText={onLastNameChange}
+          placeholder={t.profile.lastNamePlaceholder}
+        />
+      </View>
+    </>
+  );
+};
 
 const DateOfBirthField = ({
   birthDateFormatted,
@@ -521,40 +532,44 @@ const DateOfBirthField = ({
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   onDateChange: (event: any, date?: Date) => void;
   onDatePickerDismiss: () => void;
-}) => (
-  <View style={styles.inputGroup}>
-    <Text style={styles.label}>Date of Birth</Text>
-    <TouchableOpacity
-      style={styles.datePickerButton}
-      onPress={onOpenDatePicker}
-      activeOpacity={0.6}
-    >
-      <Ionicons
-        name="calendar-outline"
-        size={18}
-        color={colorPalette.primary.main}
-        style={styles.calendarIcon}
-      />
-      <Text style={styles.datePickerButtonText}>
-        {birthDateFormatted} (Age: {age})
-      </Text>
-      <Ionicons
-        name="chevron-down"
-        size={16}
-        color={colorPalette.neutral.light}
-      />
-    </TouchableOpacity>
+}) => {
+  const { t } = useLanguage();
 
-    {showDatePicker && (
-      <DatePickerDisplay
-        birthDate={birthDate}
-        onDateChange={onDateChange}
-        onDismiss={onDatePickerDismiss}
-      />
-    )}
-    <Text style={styles.fieldHint}>Tap to change date</Text>
-  </View>
-);
+  return (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{t.profile.birthDate}</Text>
+      <TouchableOpacity
+        style={styles.datePickerButton}
+        onPress={onOpenDatePicker}
+        activeOpacity={0.6}
+      >
+        <Ionicons
+          name="calendar-outline"
+          size={18}
+          color={colorPalette.primary.main}
+          style={styles.calendarIcon}
+        />
+        <Text style={styles.datePickerButtonText}>
+          {birthDateFormatted} ({t.profile.age(age)})
+        </Text>
+        <Ionicons
+          name="chevron-down"
+          size={16}
+          color={colorPalette.neutral.light}
+        />
+      </TouchableOpacity>
+
+      {showDatePicker && (
+        <DatePickerDisplay
+          birthDate={birthDate}
+          onDateChange={onDateChange}
+          onDismiss={onDatePickerDismiss}
+        />
+      )}
+      <Text style={styles.fieldHint}>{t.profile.changeDate}</Text>
+    </View>
+  );
+};
 
 const DatePickerDisplay = ({
   birthDate,
@@ -588,35 +603,46 @@ const IOSDatePicker = ({
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   onDateChange: (event: any, date?: Date) => void;
   onDismiss: () => void;
-}) => (
-  <View style={styles.iosInlinePicker}>
-    <DateTimePicker
-      value={birthDate || new Date()}
-      mode="date"
-      display="spinner"
-      onChange={onDateChange}
-      maximumDate={new Date()}
-      minimumDate={new Date(1900, 0, 1)}
-      style={styles.iosPicker}
-    />
-    <View style={styles.iosButtonRow}>
-      <TouchableOpacity onPress={onDismiss} style={styles.iosDatePickerButton}>
-        <Text style={styles.iosDatePickerButtonText}>Cancel</Text>
-      </TouchableOpacity>
+}) => {
+  const { t } = useLanguage();
 
-      <TouchableOpacity
-        onPress={onDismiss}
-        style={[styles.iosDatePickerButton, styles.iosDatePickerDoneButton]}
-      >
-        <Text
-          style={[styles.iosDatePickerButtonText, styles.iosDatePickerDoneText]}
+  return (
+    <View style={styles.iosInlinePicker}>
+      <DateTimePicker
+        value={birthDate || new Date()}
+        mode="date"
+        locale={t.locale}
+        display="spinner"
+        onChange={onDateChange}
+        maximumDate={new Date()}
+        minimumDate={new Date(1900, 0, 1)}
+        style={styles.iosPicker}
+      />
+      <View style={styles.iosButtonRow}>
+        <TouchableOpacity
+          onPress={onDismiss}
+          style={styles.iosDatePickerButton}
         >
-          Done
-        </Text>
-      </TouchableOpacity>
+          <Text style={styles.iosDatePickerButtonText}>{t.common.cancel}</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onDismiss}
+          style={[styles.iosDatePickerButton, styles.iosDatePickerDoneButton]}
+        >
+          <Text
+            style={[
+              styles.iosDatePickerButtonText,
+              styles.iosDatePickerDoneText,
+            ]}
+          >
+            {t.common.done}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const AndroidDatePicker = ({
   birthDate,
@@ -625,16 +651,21 @@ const AndroidDatePicker = ({
   birthDate: Date;
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   onDateChange: (event: any, date?: Date) => void;
-}) => (
-  <DateTimePicker
-    value={birthDate || new Date()}
-    mode="date"
-    display="default"
-    onChange={onDateChange}
-    maximumDate={new Date()}
-    minimumDate={new Date(1900, 0, 1)}
-  />
-);
+}) => {
+  const { t } = useLanguage();
+
+  return (
+    <DateTimePicker
+      value={birthDate || new Date()}
+      mode="date"
+      locale={t.locale}
+      display="default"
+      onChange={onDateChange}
+      maximumDate={new Date()}
+      minimumDate={new Date(1900, 0, 1)}
+    />
+  );
+};
 
 const GenderSelectionField = ({
   selectedGender,
@@ -644,26 +675,30 @@ const GenderSelectionField = ({
   selectedGender: Gender;
   onSelectMale: () => void;
   onSelectFemale: () => void;
-}) => (
-  <View style={styles.inputGroup}>
-    <Text style={styles.label}>Gender</Text>
-    <Text style={styles.genderNote}>For medical analysis purposes only</Text>
+}) => {
+  const { t } = useLanguage();
 
-    <View style={styles.genderOptions}>
-      <GenderOption
-        label="Male"
-        isSelected={selectedGender === "male"}
-        onSelect={onSelectMale}
-      />
+  return (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{t.profile.gender}</Text>
+      <Text style={styles.genderNote}>{t.profile.genderNote}</Text>
 
-      <GenderOption
-        label="Female"
-        isSelected={selectedGender === "female"}
-        onSelect={onSelectFemale}
-      />
+      <View style={styles.genderOptions}>
+        <GenderOption
+          label={t.profile.male}
+          isSelected={selectedGender === "male"}
+          onSelect={onSelectMale}
+        />
+
+        <GenderOption
+          label={t.profile.female}
+          isSelected={selectedGender === "female"}
+          onSelect={onSelectFemale}
+        />
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const GenderOption = ({
   label,
@@ -695,19 +730,23 @@ const SaveButton = ({
 }: {
   onPress: () => void;
   isSaving: boolean;
-}) => (
-  <TouchableOpacity
-    style={styles.saveButton}
-    onPress={onPress}
-    disabled={isSaving}
-  >
-    {isSaving ? (
-      <ActivityIndicator size="small" color={colorPalette.neutral.white} />
-    ) : (
-      <Text style={styles.saveButtonText}>Continue</Text>
-    )}
-  </TouchableOpacity>
-);
+}) => {
+  const { t } = useLanguage();
+
+  return (
+    <TouchableOpacity
+      style={styles.saveButton}
+      onPress={onPress}
+      disabled={isSaving}
+    >
+      {isSaving ? (
+        <ActivityIndicator size="small" color={colorPalette.neutral.white} />
+      ) : (
+        <Text style={styles.saveButtonText}>{t.profile.continue}</Text>
+      )}
+    </TouchableOpacity>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

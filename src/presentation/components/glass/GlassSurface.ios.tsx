@@ -1,7 +1,11 @@
 import React from "react";
 import { StyleProp, ViewStyle, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
-import { GlassView, isGlassEffectAPIAvailable } from "expo-glass-effect";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from "expo-glass-effect";
 import { glass } from "../../../config/themes";
 
 interface GlassSurfaceProps {
@@ -13,7 +17,10 @@ interface GlassSurfaceProps {
   overlayColor?: string;
 }
 
-const USE_NATIVE_GLASS = isGlassEffectAPIAvailable();
+// Faux avant iOS 26. Ne jamais poser ce composant sous un parent d'opacité 0 :
+// le verre ne s'affiche alors pas du tout.
+const USE_NATIVE_GLASS =
+  isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   children,

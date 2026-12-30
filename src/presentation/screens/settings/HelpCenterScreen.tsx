@@ -8,23 +8,14 @@ import {
 } from "react-native";
 import { ScreenLayout } from "../../components/ScreenLayout";
 import { Ionicons } from "@expo/vector-icons";
-import { StackNavigationProp } from "@react-navigation/stack";
-import { HomeStackParamList } from "../../../types/navigation";
 import { colorPalette } from "../../../config/themes";
+import { useLanguage } from "../../i18n";
 
-type HelpCenterScreenProps = {
-  navigation: StackNavigationProp<HomeStackParamList, "HelpCenterScreen">;
-};
+export const HelpCenterScreen: React.FC = () => {
+  const { t } = useLanguage();
 
-export const HelpCenterScreen: React.FC<HelpCenterScreenProps> = ({
-  navigation,
-}) => {
   const handleEmailPress = () => {
     Linking.openURL("mailto:hemea@gmail.com");
-  };
-
-  const openMistralApiKeyTutorial = () => {
-    navigation.navigate("MistralApiKeyTutorial");
   };
 
   return (
@@ -37,12 +28,9 @@ export const HelpCenterScreen: React.FC<HelpCenterScreenProps> = ({
           style={styles.icon}
         />
 
-        <Text style={styles.title}>Need Help?</Text>
+        <Text style={styles.title}>{t.help.title}</Text>
 
-        <Text style={styles.description}>
-          If you have any questions or issues with the app, please feel free to
-          contact our support team.
-        </Text>
+        <Text style={styles.description}>{t.help.description}</Text>
 
         <TouchableOpacity
           style={styles.emailContainer}
@@ -57,24 +45,7 @@ export const HelpCenterScreen: React.FC<HelpCenterScreenProps> = ({
           <Text style={styles.emailText}>contact.hemea@gmail.com</Text>
         </TouchableOpacity>
 
-        <Text style={styles.responseText}>
-          We&apos;ll get back to you as soon as possible.
-        </Text>
-
-        <Text style={styles.title}>Tutorials</Text>
-
-        <TouchableOpacity
-          style={styles.tutorialButton}
-          onPress={openMistralApiKeyTutorial}
-        >
-          <Ionicons
-            name="key-outline"
-            size={24}
-            color={colorPalette.neutral.white}
-            style={styles.buttonIcon}
-          />
-          <Text style={styles.buttonText}>Mistral API Key Tutorial</Text>
-        </TouchableOpacity>
+        <Text style={styles.responseText}>{t.help.answer}</Text>
       </View>
     </ScreenLayout>
   );
@@ -103,25 +74,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 30,
     lineHeight: 22,
-  },
-  tutorialButton: {
-    backgroundColor: colorPalette.primary.main,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    marginBottom: 30,
-    width: "100%",
-  },
-  buttonText: {
-    color: colorPalette.neutral.white,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  buttonIcon: {
-    marginRight: 8,
   },
   emailContainer: {
     flexDirection: "row",

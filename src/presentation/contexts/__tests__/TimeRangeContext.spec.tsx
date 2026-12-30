@@ -1,8 +1,11 @@
 import React from "react";
 import { render, act } from "@testing-library/react-native";
 import { View, Text } from "react-native";
-import { TimeRangeProvider, useTimeRange } from "../TimeRangeContext";
-import { TimeRangeOption } from "../../components/TimeRangeFAB";
+import {
+  TimeRangeOption,
+  TimeRangeProvider,
+  useTimeRange,
+} from "../TimeRangeContext";
 
 // Test component that uses the TimeRange context
 const TestComponent: React.FC = () => {
