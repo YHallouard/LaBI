@@ -175,7 +175,7 @@ describe("GetUserAgeUseCase", () => {
     const tomorrow = new Date(today);
     tomorrow.setDate(today.getDate() + 1);
     const birthDate = new Date(
-      today.getFullYear() - 25,
+      tomorrow.getFullYear() - 25,
       tomorrow.getMonth(),
       tomorrow.getDate()
     );

@@ -85,7 +85,7 @@ describe("AnalysisEditModal", () => {
       firstName: "Test",
       lastName: "User",
       name: "Test User",
-      birthDate: new Date("1990-01-01"), // 34 years old in 2024
+      birthDate: new Date("1990-01-01T12:00:00"), // 34 years old in 2024
       gender: "male",
       profileImage: undefined,
       pinnedMetrics: [],
@@ -109,7 +109,7 @@ describe("AnalysisEditModal", () => {
     // Create a comprehensive real analysis with lab values
     realAnalysis = {
       id: "test-analysis-1",
-      date: new Date("2024-01-15"),
+      date: new Date("2024-01-15T12:00:00"),
       Hémoglobine: { value: 14.5, unit: "g/dL" },
       Leucocytes: { value: 7.2, unit: "giga/L" },
       Plaquettes: { value: 250, unit: "giga/L" },
@@ -433,7 +433,7 @@ describe("AnalysisEditModal", () => {
       fireEvent.press(dateButton);
 
       const datePicker = getByTestId("dateTimePicker");
-      const newDate = new Date("2024-02-20");
+      const newDate = new Date("2024-02-20T12:00:00");
 
       fireEvent(datePicker, "change", { type: "set" }, newDate);
 
@@ -635,7 +635,7 @@ describe("AnalysisEditModal", () => {
       const newAnalysis = {
         ...realAnalysis,
         Hémoglobine: { value: 16.0, unit: "g/dL" },
-        date: new Date("2024-03-20"),
+        date: new Date("2024-03-20T12:00:00"),
       };
 
       const { rerender, getByText } = renderAnalysisEditModal();
@@ -682,7 +682,7 @@ describe("AnalysisEditModal", () => {
         firstName: "Test",
         lastName: "User",
         name: "Test User",
-        birthDate: new Date("1990-01-01"), // 34 years old in 2024
+        birthDate: new Date("1990-01-01T12:00:00"), // 34 years old in 2024
         gender: "male",
         profileImage: undefined,
         pinnedMetrics: [],
@@ -703,7 +703,7 @@ describe("AnalysisEditModal", () => {
       // Create a real analysis and save it to the repository
       realAnalysis = {
         id: "integration-test-1",
-        date: new Date("2024-01-15"),
+        date: new Date("2024-01-15T12:00:00"),
         Hémoglobine: { value: 14.5, unit: "g/dL" },
         Leucocytes: { value: 7.2, unit: "giga/L" },
         Plaquettes: { value: 250, unit: "giga/L" },
@@ -989,11 +989,11 @@ describe("AnalysisEditModal", () => {
       // Test that the real reference range use case is working
       const hemoglobinRange = realGetReferenceRangeUseCase.execute(
         "Hémoglobine",
-        new Date("2024-01-15")
+        new Date("2024-01-15T12:00:00")
       );
       const leucocytesRange = realGetReferenceRangeUseCase.execute(
         "Leucocytes",
-        new Date("2024-01-15")
+        new Date("2024-01-15T12:00:00")
       );
 
       // These should be real calculated values based on the user profile (34-year-old male)
