@@ -44,41 +44,52 @@ jest.mock('expo-file-system', () => ({
   getInfoAsync: jest.fn(),
   makeDirectoryAsync: jest.fn(),
   writeAsStringAsync: jest.fn(),
+  copyAsync: jest.fn(),
   deleteAsync: jest.fn(),
   readDirectoryAsync: jest.fn(),
 }));
 
-// Mock @react-navigation/native
-jest.mock('@react-navigation/native', () => ({
-  NavigationContainer: 'NavigationContainer',
-  useNavigation: () => ({
-    navigate: jest.fn(),
-    goBack: jest.fn(),
-    dispatch: jest.fn(),
-  }),
-  useFocusEffect: jest.fn(),
-  createStaticNavigation: jest.fn(),
-  createNavigatorFactory: jest.fn(() => () => ({ Navigator: 'Navigator', Screen: 'Screen' })),
-  useLinkBuilder: () => ({
-    buildHref: jest.fn(() => '/mock-href'),
-  }),
-  useTheme: () => ({
-    dark: false,
-    colors: {
-      primary: '#007AFF',
-      background: '#FFFFFF',
-      card: '#FFFFFF',
-      text: '#000000',
-      border: '#E1E1E1',
-      notification: '#FF3B30',
-    },
-  }),
+// Un même routeur pour tous les écrans : `router.push` se vérifie dans les tests.
+jest.mock('expo-router', () => {
+  const React = require('react');
+  const router = {
+    push: jest.fn(),
+    back: jest.fn(),
+    replace: jest.fn(),
+    dismissTo: jest.fn(),
+  };
+  const Stack = ({ children }) => children ?? null;
+  Stack.Screen = jest.fn(() => null);
+  const Tabs = ({ children }) => children ?? null;
+  Tabs.Screen = jest.fn(() => null);
+  return {
+    router,
+    useRouter: () => router,
+    useSegments: jest.fn(() => []),
+    useLocalSearchParams: jest.fn(() => ({})),
+    useFocusEffect: (effect) => React.useEffect(effect, [effect]),
+    Stack,
+    Tabs,
+    Link: ({ children }) => children,
+  };
+});
+
+jest.mock('expo-sqlite/kv-store', () => ({
+  __esModule: true,
+  default: { getItem: jest.fn(async () => null), setItem: jest.fn(async () => {}) },
 }));
 
-// Mock @react-navigation/bottom-tabs
-jest.mock('@react-navigation/bottom-tabs', () => ({
-  createBottomTabNavigator: jest.fn(() => ({ Navigator: 'Navigator', Screen: 'Screen' })),
-}));
+jest.mock('@expo/ui/community/bottom-sheet', () => {
+  const React = require('react');
+  return {
+    BottomSheetModal: React.forwardRef(({ children }, ref) => {
+      React.useImperativeHandle(ref, () => ({ present: jest.fn(), dismiss: jest.fn() }));
+      return children;
+    }),
+    BottomSheetView: ({ children }) => children,
+    BottomSheetModalProvider: ({ children }) => children,
+  };
+});
 
 // Mock react-native-safe-area-context
 jest.mock('react-native-safe-area-context', () => ({
@@ -142,6 +153,8 @@ jest.mock('@react-native-community/datetimepicker', () => 'DateTimePicker');
 jest.mock('react-native-svg', () => {
   const React = require('react');
   return {
+    __esModule: true,
+    default: (props) => React.createElement('View', { ...props, testID: 'svg' }),
     Svg: React.forwardRef((props, ref) => React.createElement('View', { ...props, ref, testID: 'svg' })),
     Circle: (props) => React.createElement('View', { ...props, testID: 'circle' }),
     Path: (props) => React.createElement('View', { ...props, testID: 'path' }),
@@ -174,6 +187,8 @@ jest.mock('react-native-svg', () => {
 jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter');
 
 jest.mock('react-native/Libraries/Components/Keyboard/Keyboard', () => ({
+  __esModule: true,
+  default: {
   addListener: jest.fn().mockReturnValue({ remove: jest.fn() }),
   removeListener: jest.fn(),
   removeAllListeners: jest.fn(),
@@ -181,6 +196,7 @@ jest.mock('react-native/Libraries/Components/Keyboard/Keyboard', () => ({
   scheduleLayoutAnimation: jest.fn(),
   isVisible: jest.fn().mockReturnValue(false),
   metrics: jest.fn().mockReturnValue(undefined),
+  },
 }));
 
 // Only mock modules that are actually used in the project

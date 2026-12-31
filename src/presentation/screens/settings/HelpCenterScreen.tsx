@@ -1,100 +1,81 @@
 import React from "react";
+import { View, ScrollView, StyleSheet, Linking } from "react-native";
+import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import {
-  View,
-  Text,
-  StyleSheet,
-  Linking,
-  TouchableOpacity,
-} from "react-native";
-import { ScreenLayout } from "../../components/ScreenLayout";
-import { Ionicons } from "@expo/vector-icons";
-import { colorPalette } from "../../../config/themes";
+  colors,
+  spacing,
+  ScreenHeader,
+  ListRow,
+  ListSection,
+  ModalGrabber,
+} from "../../../design-system";
 import { useLanguage } from "../../i18n";
 
-export const HelpCenterScreen: React.FC = () => {
+export function HelpCenterScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { t } = useLanguage();
 
-  const handleEmailPress = () => {
-    Linking.openURL("mailto:hemea@gmail.com");
-  };
-
   return (
-    <ScreenLayout>
-      <View style={styles.container}>
-        <Ionicons
-          name="help-circle-outline"
-          size={80}
-          color={colorPalette.primary.main}
-          style={styles.icon}
-        />
+    <View style={styles.root}>
+      <ModalGrabber />
+      <ScreenHeader
+        title={t.settings.help}
+        subtitle={t.help.subtitle}
+        onBack={() => router.back()}
+      />
 
-        <Text style={styles.title}>{t.help.title}</Text>
-
-        <Text style={styles.description}>{t.help.description}</Text>
-
-        <TouchableOpacity
-          style={styles.emailContainer}
-          onPress={handleEmailPress}
-        >
-          <Ionicons
-            name="mail-outline"
-            size={24}
-            color={colorPalette.primary.main}
-            style={styles.emailIcon}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 40 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <ListSection title={t.help.importSection}>
+          <ListRow
+            icon="document-text-outline"
+            title={t.help.formats}
+            detail={t.help.formatsDetail}
+            isLast
           />
-          <Text style={styles.emailText}>contact.hemea@gmail.com</Text>
-        </TouchableOpacity>
+        </ListSection>
 
-        <Text style={styles.responseText}>{t.help.answer}</Text>
-      </View>
-    </ScreenLayout>
+        <ListSection title={t.help.contact}>
+          <ListRow
+            icon="mail-outline"
+            title={t.help.email}
+            detail="contact.hemea@gmail.com"
+            onPress={() => Linking.openURL("mailto:contact.hemea@gmail.com")}
+            isLast
+          />
+        </ListSection>
+
+        <ListSection title={t.help.legal}>
+          <ListRow
+            icon="shield-outline"
+            title={t.help.privacySecurity}
+            onPress={() => router.push("/settings/privacy")}
+          />
+          <ListRow
+            icon="document-outline"
+            title={t.privacy.policy}
+            onPress={() => router.push("/settings/privacy-policy")}
+            isLast
+          />
+        </ListSection>
+      </ScrollView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  icon: {
-    marginBottom: 20,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: colorPalette.neutral.main,
-    marginBottom: 20,
-    textAlign: "center",
-  },
-  description: {
-    fontSize: 16,
-    color: colorPalette.neutral.light,
-    textAlign: "center",
-    marginBottom: 30,
-    lineHeight: 22,
-  },
-  emailContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colorPalette.neutral.background,
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 20,
-  },
-  emailIcon: {
-    marginRight: 10,
-  },
-  emailText: {
-    fontSize: 18,
-    color: colorPalette.primary.main,
-    fontWeight: "500",
-  },
-  responseText: {
-    fontSize: 14,
-    color: colorPalette.neutral.light,
-    textAlign: "center",
-    marginBottom: 20,
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[2],
+    gap: spacing[4],
   },
 });

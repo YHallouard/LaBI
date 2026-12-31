@@ -2,196 +2,185 @@ import React, { useState } from "react";
 import {
   View,
   Text,
-  Button,
+  ScrollView,
   StyleSheet,
   Alert,
-  ScrollView,
+  ActivityIndicator,
 } from "react-native";
-import { ResetDatabaseUseCase } from "../../../application/usecases/ResetDatabaseUseCase";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenLayout } from "../../components/ScreenLayout";
-import { colorPalette, generateAlpha } from "../../../config/themes";
+
+import { useUseCases } from "../../contexts/UseCasesContext";
 import { useLanguage } from "../../i18n";
+import {
+  colors,
+  spacing,
+  radii,
+  elevation,
+  typography,
+  ScreenHeader,
+  Banner,
+  PrimaryButton,
+  ListRow,
+  ListSection,
+  ModalGrabber,
+} from "../../../design-system";
 
-type DatabaseSettingsScreenProps = {
-  resetDatabaseUseCase: ResetDatabaseUseCase;
-  onManualReload: () => void;
-};
-
-export const DatabaseSettingsScreen: React.FC<DatabaseSettingsScreenProps> = ({
-  resetDatabaseUseCase,
-  onManualReload,
-}) => {
+export function DatabaseSettingsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { t } = useLanguage();
+  const { bundle, onManualReload } = useUseCases();
 
-  const [isResetting, setIsResetting] = useState<boolean>(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const resetDatabase = async () => {
-    setIsResetting(true);
-    try {
-      await resetDatabaseUseCase.execute();
-      setSuccessMessage(t.database.completed);
-
-      setTimeout(() => {
-        triggerReload(t.database.reloading);
-      }, 1000);
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : t.common.unknownError;
-
-      console.error("Database reset error:", error);
-      Alert.alert(
-        t.database.failedTitle,
-        t.database.failedMessage(errorMessage)
-      );
-    } finally {
-      setIsResetting(false);
-    }
-  };
-
-  const triggerReload = (message: string) => {
-    setInfoMessage(message);
-
-    setTimeout(() => {
-      console.log("Triggering app reload...");
-      onManualReload();
-
-      setTimeout(() => {
-        setInfoMessage(null);
-      }, 1500);
-    }, 1500);
-  };
-
-  const confirmDatabaseReset = () => {
+  const handleReset = () => {
     Alert.alert(t.database.confirmTitle, t.database.confirmMessage, [
       { text: t.common.cancel, style: "cancel" },
       {
         text: t.database.confirm,
         style: "destructive",
-        onPress: resetDatabase,
+        onPress: async () => {
+          if (!bundle) return;
+          setIsResetting(true);
+          setErrorMsg(null);
+          try {
+            await bundle.resetDatabase.execute();
+            setSuccessMsg(t.database.completed);
+            setTimeout(() => {
+              onManualReload();
+            }, 1500);
+          } catch (e) {
+            setErrorMsg(
+              t.database.failed(
+                e instanceof Error ? e.message : t.common.unknownError
+              )
+            );
+          } finally {
+            setIsResetting(false);
+          }
+        },
       },
     ]);
   };
 
+  if (isResetting) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text
+          style={[
+            typography.small,
+            { color: colors.textBody, marginTop: spacing[3] },
+          ]}
+        >
+          {t.database.resetting}
+        </Text>
+      </View>
+    );
+  }
+
   return (
-    <ScreenLayout>
-      <ScrollView style={styles.scrollView}>
-        <View style={styles.contentWrapper}>
-          {successMessage && (
-            <View style={styles.successContainer}>
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={24}
-                color={colorPalette.feedback.success}
-                style={styles.messageIcon}
-              />
-              <Text style={styles.successText}>{successMessage}</Text>
-            </View>
-          )}
+    <View style={styles.root}>
+      <ModalGrabber />
+      <ScreenHeader
+        title={t.settings.database}
+        subtitle={t.database.subtitle}
+        onBack={() => router.back()}
+      />
 
-          {infoMessage && (
-            <View style={styles.infoContainer}>
-              <Ionicons
-                name="information-circle-outline"
-                size={24}
-                color={colorPalette.primary.main}
-                style={styles.messageIcon}
-              />
-              <Text style={styles.infoText}>{infoMessage}</Text>
-            </View>
-          )}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 40 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {successMsg && <Banner kind="success">{successMsg}</Banner>}
+        {errorMsg && <Banner kind="error">{errorMsg}</Banner>}
 
-          <Text style={styles.sectionTitle}>{t.database.title}</Text>
-          <Text style={styles.description}>{t.database.description}</Text>
-
-          <View style={styles.warningContainer}>
+        {/* Info */}
+        <View style={styles.infoCard}>
+          <View style={styles.infoRow}>
             <Ionicons
-              name="warning-outline"
-              size={24}
-              color={colorPalette.feedback.error}
-              style={styles.warningIcon}
+              name="lock-closed-outline"
+              size={20}
+              color={colors.primary}
+              style={{ marginTop: 1 }}
             />
-            <Text style={styles.warningText}>{t.database.warning}</Text>
+            <Text
+              style={[typography.small, { color: colors.textBody, flex: 1 }]}
+            >
+              {t.database.localOnly}
+            </Text>
           </View>
+        </View>
 
-          <Button
-            title={isResetting ? t.database.resetting : t.database.reset}
-            onPress={confirmDatabaseReset}
-            color={colorPalette.feedback.error}
-            disabled={isResetting}
+        {/* Stats */}
+        <ListSection title={t.database.information}>
+          <ListRow
+            icon="server-outline"
+            title={t.database.storage}
+            detail={t.database.storageDetail}
           />
+          <ListRow
+            icon="phone-portrait-outline"
+            title={t.database.location}
+            detail={t.database.locationDetail}
+            isLast
+          />
+        </ListSection>
+
+        {/* Danger zone */}
+        <View style={styles.dangerZone}>
+          <Text
+            style={[
+              typography.label,
+              { color: colors.danger, marginBottom: spacing[2] },
+            ]}
+          >
+            {t.database.dangerZone}
+          </Text>
+          <Text
+            style={[
+              typography.small,
+              { color: colors.textBody, marginBottom: spacing[4] },
+            ]}
+          >
+            {t.database.warning}
+          </Text>
+          <PrimaryButton onPress={handleReset} variant="danger" size="md">
+            {t.database.reset}
+          </PrimaryButton>
         </View>
       </ScrollView>
-    </ScreenLayout>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
+  root: { flex: 1, backgroundColor: colors.bg },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  content: {
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[2],
+    gap: spacing[4],
   },
-  contentWrapper: {
-    flex: 1,
-    padding: 20,
+  infoCard: {
+    backgroundColor: colors.bgBlue,
+    borderRadius: radii.lg,
+    padding: spacing[4],
   },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 10,
-    color: colorPalette.neutral.main,
-  },
-  description: {
-    fontSize: 14,
-    marginBottom: 20,
-    color: colorPalette.neutral.light,
-    lineHeight: 20,
-  },
-  warningContainer: {
-    flexDirection: "row",
-    backgroundColor: generateAlpha(colorPalette.feedback.error, 0.1),
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 20,
-    alignItems: "flex-start",
-  },
-  warningIcon: {
-    marginRight: 10,
-  },
-  warningText: {
-    flex: 1,
-    color: colorPalette.feedback.error,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  successContainer: {
-    flexDirection: "row",
-    backgroundColor: generateAlpha(colorPalette.feedback.success, 0.1),
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 20,
-    alignItems: "center",
-  },
-  successText: {
-    color: colorPalette.feedback.success,
-    flex: 1,
-    fontSize: 14,
-  },
-  infoContainer: {
-    flexDirection: "row",
-    backgroundColor: generateAlpha(colorPalette.primary.main, 0.1),
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 20,
-    alignItems: "center",
-  },
-  infoText: {
-    color: colorPalette.primary.main,
-    flex: 1,
-    fontSize: 14,
-  },
-  messageIcon: {
-    marginRight: 10,
+  infoRow: { flexDirection: "row", gap: spacing[2], alignItems: "flex-start" },
+  dangerZone: {
+    backgroundColor: colors.bgElevated,
+    borderRadius: radii.xl,
+    padding: spacing[4],
+    borderWidth: 1,
+    borderColor: "rgba(229,54,63,0.15)",
+    ...elevation[1],
   },
 });

@@ -1,18 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
+  ScrollView,
   StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
   Alert,
-  Platform,
+  ActivityIndicator,
 } from "react-native";
-import { StackNavigationProp } from "@react-navigation/stack";
-import { HomeStackParamList } from "../../../types/navigation";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { ScreenLayout } from "../../components/ScreenLayout";
-import { colorPalette } from "../../../config/themes";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { SyncDevicesUseCase } from "../../../domain/usecases/SyncDevicesUseCase";
 import { SyncingServiceFactory } from "../../../infrastructure/service/SyncingServiceFactory";
 import {
@@ -21,23 +19,33 @@ import {
   SyncRole,
   SyncStatus,
 } from "../../../ports/services/SyncingServicePort";
+import * as Device from "expo-device";
+import { useLanguage } from "../../i18n";
 import { RetrieveUserProfileUseCase } from "../../../domain/usecases/RetrieveUserProfileUseCase";
 import { ProfileService } from "../../../domain/services/ProfileService";
 import { RepositoryFactory } from "../../../infrastructure/repositories/RepositoryFactory";
 import { getDatabaseStorage } from "../../../infrastructure/database/DatabaseInitializer";
-import { useLanguage } from "../../i18n";
+import {
+  colors,
+  spacing,
+  radii,
+  elevation,
+  typography,
+  ScreenHeader,
+  ListSection,
+  PrimaryButton,
+  SyncHeroCard,
+  DeviceDiscoveryRow,
+  ModalGrabber,
+} from "../../../design-system";
 
-type SyncScreenProps = {
-  navigation: StackNavigationProp<HomeStackParamList, "SyncScreen">;
-};
-
-export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
+export function SyncScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { t } = useLanguage();
 
+  const [active, setActive] = useState(false);
   const [syncRole, setSyncRole] = useState<SyncRole | null>(null);
-  const [syncUseCase, setSyncUseCase] = useState<SyncDevicesUseCase | null>(
-    null
-  );
   const [discoveredDevices, setDiscoveredDevices] = useState<SyncDeviceInfo[]>(
     []
   );
@@ -45,631 +53,494 @@ export const SyncScreen: React.FC<SyncScreenProps> = ({ navigation }) => {
     status: SyncStatus.IDLE,
     progress: 0,
   });
-  const [deviceName, setDeviceName] = useState<string>("Héméa Device");
+  const [deviceName, setDeviceName] = useState(
+    `Héméa ${Device.modelName ?? t.sync.device}`
+  );
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load user profile
-  useEffect(() => {
-    const loadUserProfile = async () => {
-      try {
-        // Usecase GetDeviceName
-        const userProfileRepository =
-          await RepositoryFactory.getUserProfileRepository();
-        const retrieveUserProfileUseCase = new RetrieveUserProfileUseCase(
-          userProfileRepository
-        );
-        const profile = await retrieveUserProfileUseCase.execute();
+  const ucRef = useRef<SyncDevicesUseCase | null>(null);
 
-        if (profile) {
-          // Just use the profile name - adapters will add device info
-          const formattedName = `${profile.firstName} - Héméa`;
-          setDeviceName(formattedName);
-        }
-      } catch (error) {
-        console.error("Error loading user profile:", error);
+  // Load profile for device display name
+  useEffect(() => {
+    (async () => {
+      try {
+        const repo = await RepositoryFactory.getUserProfileRepository();
+        const profile = await new RetrieveUserProfileUseCase(repo).execute();
+        if (profile)
+          setDeviceName(
+            `${profile.firstName} - ${Device.modelName ?? t.sync.device}`
+          );
+      } catch {
+        /* keep default */
       } finally {
         setIsLoading(false);
       }
-    };
-
-    loadUserProfile();
+    })();
   }, []);
 
+  // Initialize use case once profile is known
   useEffect(() => {
     if (isLoading) return;
-
+    let isCurrent = true;
+    let uc: SyncDevicesUseCase | null = null;
     const initialize = async () => {
       try {
         const syncingService = SyncingServiceFactory.createSyncingService();
-        const databaseAdapter = await getDatabaseStorage();
-        const biologicalAnalysisRepository =
+        const dbAdapter = await getDatabaseStorage();
+        const analysisRepo =
           await RepositoryFactory.getBiologicalAnalysisRepository();
-        const userProfileRepository =
-          await RepositoryFactory.getUserProfileRepository();
-
+        const profileRepo = await RepositoryFactory.getUserProfileRepository();
         const profileService = ProfileService.getInstance();
-        profileService.initialize(userProfileRepository);
-
-        const useCase = new SyncDevicesUseCase(
+        profileService.initialize(profileRepo);
+        uc = new SyncDevicesUseCase(
           syncingService,
-          databaseAdapter,
-          biologicalAnalysisRepository,
-          userProfileRepository,
+          dbAdapter,
+          analysisRepo,
+          profileRepo,
           profileService,
           deviceName
         );
-
-        await useCase.initialize();
-        useCase.setProgressCallback(handleProgressUpdate);
-        setSyncUseCase(useCase);
-      } catch (error) {
-        console.error("Error initializing sync:", error);
-        Alert.alert(t.common.error, t.sync.initError(String(error)));
+        await uc.initialize();
+        if (!isCurrent) return;
+        // La déconnexion qui suit ne doit pas effacer le résultat affiché.
+        uc.setProgressCallback((next) =>
+          setSyncProgress((shown) =>
+            next.status === SyncStatus.IDLE &&
+            (shown.status === SyncStatus.COMPLETED ||
+              shown.status === SyncStatus.ERROR)
+              ? shown
+              : next
+          )
+        );
+        ucRef.current = uc;
+      } catch (e) {
+        Alert.alert(t.common.error, t.sync.initError(String(e)));
       }
     };
-
     initialize();
-
     return () => {
-      // Clean up when unmounting
-      if (syncUseCase) {
-        syncUseCase
-          .stopSync()
-          .catch((error) => console.error("Error stopping sync:", error));
-      }
+      isCurrent = false;
+      uc?.stopListening().catch(() => {});
     };
   }, [deviceName, isLoading]);
 
+  const showError = (e: unknown) =>
+    Alert.alert(
+      t.common.error,
+      t.status(e instanceof Error ? e.message : String(e))
+    );
+
+  // Tant que l'écoute est active, même après un échange raté.
   useEffect(() => {
-    // Update the list of discovered devices periodically
-    if (syncRole === SyncRole.RECEIVER && syncUseCase) {
-      const interval = setInterval(() => {
-        const devices = syncUseCase.getDiscoveredDevices();
-        setDiscoveredDevices(devices);
-      }, 1000);
+    if (!active) return;
+    const timer = setInterval(() => {
+      setDiscoveredDevices([...(ucRef.current?.getDiscoveredDevices() ?? [])]);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [active]);
 
-      return () => clearInterval(interval);
+  const handleToggle = async (val: boolean) => {
+    const uc = ucRef.current;
+    if (!uc) return;
+    setActive(val);
+    if (val) {
+      try {
+        await uc.startListening();
+      } catch (e) {
+        setActive(false);
+        showError(e);
+      }
+    } else {
+      try {
+        await uc.stopListening();
+        setDiscoveredDevices([]);
+        setSyncRole(null);
+        setSyncProgress({ status: SyncStatus.IDLE, progress: 0 });
+      } catch (e) {
+        showError(e);
+      }
     }
-  }, [syncRole, syncUseCase]);
+  };
 
-  const handleProgressUpdate = (progress: SyncProgress) => {
-    setSyncProgress(progress);
+  const handleDevicePress = (device: SyncDeviceInfo) => {
+    Alert.alert(device.name, t.sync.chooseRole, [
+      { text: t.sync.send, onPress: () => startAsSender() },
+      { text: t.sync.receive, onPress: () => startAsReceiver(device.id) },
+      { text: t.common.cancel, style: "cancel" },
+    ]);
   };
 
   const startAsSender = async () => {
-    if (!syncUseCase) return;
-
+    const uc = ucRef.current;
+    if (!uc) return;
     try {
-      console.log("[SyncScreen] Starting as SENDER");
       setSyncRole(SyncRole.SENDER);
-      await syncUseCase.startAsSender();
-      console.log("[SyncScreen] Successfully started as SENDER");
-
-      // On Android, skip the discovery/connection phase and go straight to export
-      if (Platform.OS === "android") {
-        await syncUseCase.startSync();
-      }
-    } catch (error) {
-      console.error("[SyncScreen] Error starting as sender:", error);
-      Alert.alert(t.common.error, t.sync.senderError(String(error)));
+      await uc.startAsSender();
+    } catch (e) {
+      setSyncRole(null);
+      showError(e);
     }
   };
 
-  const startAsReceiver = async () => {
-    if (!syncUseCase) return;
-
+  const startAsReceiver = async (deviceId: string) => {
+    const uc = ucRef.current;
+    if (!uc) return;
     try {
-      console.log("[SyncScreen] Starting as RECEIVER");
       setSyncRole(SyncRole.RECEIVER);
-      await syncUseCase.startAsReceiver();
-      console.log("[SyncScreen] Successfully started as RECEIVER");
-
-      // On Android, skip the discovery/connection phase and go straight to import
-      if (Platform.OS === "android") {
-        await syncUseCase.startSync();
-      }
-    } catch (error) {
-      console.error("[SyncScreen] Error starting as receiver:", error);
-      Alert.alert(t.common.error, t.sync.receiverError(String(error)));
-    }
-  };
-
-  const connectToDevice = async (deviceId: string) => {
-    if (!syncUseCase) return;
-
-    try {
-      console.log("[SyncScreen] Connecting to device:", deviceId);
-      const connected = await syncUseCase.connectToDevice(deviceId);
-      console.log("[SyncScreen] Connection result:", connected);
-      if (!connected) {
+      await uc.startAsReceiver();
+      const ok = await uc.connectToDevice(deviceId);
+      if (!ok) {
+        setSyncRole(null);
         Alert.alert(t.common.error, t.sync.connectError);
       }
-    } catch (error) {
-      console.error("[SyncScreen] Error connecting to device:", error);
-      Alert.alert(t.common.error, t.sync.connectErrorDetail(String(error)));
+    } catch (e) {
+      setSyncRole(null);
+      showError(e);
     }
   };
 
   const startSync = async () => {
-    if (!syncUseCase) return;
-
+    const uc = ucRef.current;
+    if (!uc) return;
     try {
-      console.log("[SyncScreen] Starting sync process...");
-      await syncUseCase.startSync();
-      console.log("[SyncScreen] Sync process completed");
-    } catch (error) {
-      console.error("[SyncScreen] Error starting sync:", error);
-      Alert.alert(t.common.error, t.sync.startError(String(error)));
+      await uc.startSync();
+    } catch (e) {
+      showError(e);
     }
   };
 
   const cancelSync = async () => {
-    if (!syncUseCase) return;
-
     try {
-      await syncUseCase.stopSync();
+      await ucRef.current?.stopListening();
       setSyncRole(null);
-      setSyncProgress({
-        status: SyncStatus.IDLE,
-        progress: 0,
-      });
-    } catch (error) {
-      Alert.alert(t.common.error, t.sync.stopError(String(error)));
+      setSyncProgress({ status: SyncStatus.IDLE, progress: 0 });
+      // Resume listening if hero toggle is still on
+      if (active && ucRef.current) {
+        await ucRef.current.startListening();
+      }
+    } catch (e) {
+      showError(e);
     }
   };
 
-  const renderRoleSelection = () => {
-    const isAndroid = Platform.OS === "android";
+  if (isLoading) {
     return (
-      <View style={styles.roleSelection}>
-        <Text style={styles.roleHeading}>{t.sync.chooseMode}</Text>
-        <Text style={styles.roleDescription}>
-          {isAndroid ? t.sync.chooseModeFile : t.sync.chooseModeDevice}
-        </Text>
-
-        <TouchableOpacity style={styles.roleButton} onPress={startAsSender}>
-          <Ionicons
-            name="arrow-up-circle"
-            size={40}
-            color={colorPalette.primary.main}
-          />
-          <View style={styles.roleTextContainer}>
-            <Text style={styles.roleButtonTitle}>
-              {isAndroid ? t.sync.export : t.sync.send}
-            </Text>
-            <Text style={styles.roleButtonDescription}>
-              {isAndroid ? t.sync.exportHint : t.sync.sendHint}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.roleButton} onPress={startAsReceiver}>
-          <Ionicons
-            name="arrow-down-circle"
-            size={40}
-            color={colorPalette.primary.main}
-          />
-          <View style={styles.roleTextContainer}>
-            <Text style={styles.roleButtonTitle}>
-              {isAndroid ? t.sync.import : t.sync.receive}
-            </Text>
-            <Text style={styles.roleButtonDescription}>
-              {isAndroid ? t.sync.importHint : t.sync.receiveHint}
-            </Text>
-          </View>
-        </TouchableOpacity>
-      </View>
-    );
-  };
-
-  const renderDeviceItem = (item: SyncDeviceInfo) => (
-    <TouchableOpacity
-      key={item.id}
-      style={styles.deviceItem}
-      onPress={() => connectToDevice(item.id)}
-    >
-      <Ionicons
-        name="phone-portrait"
-        size={24}
-        color={colorPalette.primary.main}
-      />
-      <Text style={styles.deviceName}>{item.name}</Text>
-      <Ionicons
-        name="chevron-forward"
-        size={18}
-        color={colorPalette.neutral.light}
-      />
-    </TouchableOpacity>
-  );
-
-  const renderDeviceList = () => (
-    <View style={styles.deviceListContainer}>
-      <Text style={styles.sectionTitle}>{t.sync.devices}</Text>
-      {discoveredDevices.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyStateText}>{t.sync.searching}</Text>
-          <ActivityIndicator color={colorPalette.primary.main} />
-        </View>
-      ) : (
-        <View style={styles.deviceList}>
-          {discoveredDevices.map(renderDeviceItem)}
-        </View>
-      )}
-      <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-        <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderSenderWaiting = () => (
-    <View style={styles.waitingContainer}>
-      <Text style={styles.sectionTitle}>{t.sync.waitingReceiver}</Text>
-      <View style={styles.statusContainer}>
-        <ActivityIndicator size="large" color={colorPalette.primary.main} />
-        <Text style={styles.statusText}>{t.sync.waitingReceiverText}</Text>
-      </View>
-      <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-        <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderProgress = () => {
-    const isCompleted = syncProgress.status === SyncStatus.COMPLETED;
-    const isError = syncProgress.status === SyncStatus.ERROR;
-    const isTransferring = syncProgress.status === SyncStatus.TRANSFERRING;
-
-    // Different icons and messages for receiver vs sender
-    const getTransferIcon = () => {
-      if (isCompleted) return "checkmark-circle";
-      if (isError) return "alert-circle";
-      if (syncRole === SyncRole.RECEIVER) return "cloud-download";
-      return "cloud-upload";
-    };
-
-    const getTransferMessage = () => {
-      if (isCompleted) {
-        return syncRole === SyncRole.RECEIVER ? t.sync.received : t.sync.sent;
-      }
-      if (isError) return t.sync.failed;
-      if (syncRole === SyncRole.RECEIVER) return t.sync.receiving;
-      return t.sync.sending;
-    };
-
-    return (
-      <View style={styles.progressContainer}>
-        <Text style={styles.sectionTitle}>
-          {isCompleted
-            ? t.sync.completeTitle
-            : isError
-            ? t.sync.errorTitle
-            : getTransferMessage()}
-        </Text>
-
-        <View style={styles.statusContainer}>
-          <View style={styles.progressIconContainer}>
-            <Ionicons
-              name={getTransferIcon()}
-              size={isTransferring ? 50 : 60}
-              color={isError ? "#ff4444" : colorPalette.primary.main}
-            />
-            {isTransferring && (
-              <ActivityIndicator
-                size="large"
-                color={colorPalette.primary.main}
-                style={styles.progressSpinner}
-              />
-            )}
-          </View>
-
-          <View style={styles.progressBarContainer}>
-            <View
-              style={[
-                styles.progressBar,
-                { width: `${syncProgress.progress}%` },
-                isError ? styles.progressBarError : null,
-              ]}
-            />
-          </View>
-
-          <Text style={styles.progressText}>
-            {(syncProgress.message && t.status(syncProgress.message)) ||
-              t.sync.percent(syncProgress.progress)}
+      <View style={styles.root}>
+        <ScreenHeader
+          title={t.settings.sync}
+          subtitle={t.sync.subtitle}
+          onBack={() => router.back()}
+        />
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.primary} />
+          <Text
+            style={[
+              typography.small,
+              { color: colors.textBody, marginTop: spacing[3] },
+            ]}
+          >
+            {t.sync.initializing}
           </Text>
         </View>
-
-        {isCompleted || isError ? (
-          <TouchableOpacity
-            style={styles.doneButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.doneButtonText}>
-              {isCompleted ? t.common.done : t.common.close}
-            </Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-            <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
-          </TouchableOpacity>
-        )}
       </View>
     );
-  };
+  }
 
-  const renderConnectedUI = () => {
-    if (syncProgress.status === SyncStatus.CONNECTED) {
-      if (syncRole === SyncRole.RECEIVER) {
-        // Receiver just waits for data with animation
-        return (
-          <View style={styles.connectedContainer}>
-            <Text style={styles.sectionTitle}>{t.sync.waitingData}</Text>
-            <View style={styles.statusContainer}>
-              <View style={styles.dataWaitingAnimation}>
-                <Ionicons
-                  name="cloud-download"
-                  size={60}
-                  color={colorPalette.primary.main}
-                />
-                <ActivityIndicator
-                  size="large"
-                  color={colorPalette.primary.main}
-                  style={styles.waitingSpinner}
-                />
-              </View>
-              <Text style={styles.connectedText}>{t.sync.waitingDataText}</Text>
-            </View>
-            <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-              <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
-            </TouchableOpacity>
-          </View>
-        );
-      } else {
-        // Sender needs to manually start sync
-        return (
-          <View style={styles.connectedContainer}>
-            <Text style={styles.sectionTitle}>{t.sync.ready}</Text>
-            <Text style={styles.connectedText}>{t.sync.readyText}</Text>
-            <TouchableOpacity style={styles.syncButton} onPress={startSync}>
-              <Text style={styles.syncButtonText}>{t.sync.start}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelButton} onPress={cancelSync}>
-              <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
-            </TouchableOpacity>
-          </View>
-        );
-      }
-    }
-    return null;
-  };
-
-  const renderContent = () => {
-    if (!syncRole) {
-      return renderRoleSelection();
-    }
-
-    if (
-      syncProgress.status === SyncStatus.TRANSFERRING ||
-      syncProgress.status === SyncStatus.COMPLETED ||
-      syncProgress.status === SyncStatus.ERROR
-    ) {
-      return renderProgress();
-    }
-
-    if (syncProgress.status === SyncStatus.CONNECTED) {
-      return renderConnectedUI();
-    }
-
-    if (syncRole === SyncRole.SENDER) {
-      return renderSenderWaiting();
-    }
-
-    if (syncRole === SyncRole.RECEIVER) {
-      return renderDeviceList();
-    }
-
-    return null;
-  };
+  const isCompleted = syncProgress.status === SyncStatus.COMPLETED;
+  const isError = syncProgress.status === SyncStatus.ERROR;
+  const isTransferring = syncProgress.status === SyncStatus.TRANSFERRING;
+  const isConnected = syncProgress.status === SyncStatus.CONNECTED;
+  const isSenderWaiting =
+    syncRole === SyncRole.SENDER && syncProgress.status === SyncStatus.IDLE;
+  const showProgress =
+    syncRole !== null &&
+    !isSenderWaiting &&
+    syncProgress.status !== SyncStatus.IDLE;
 
   return (
-    <ScreenLayout scrollable={true}>
-      <View style={styles.container}>{renderContent()}</View>
-    </ScreenLayout>
+    <View style={styles.root}>
+      <ModalGrabber />
+      <ScreenHeader
+        title={t.settings.sync}
+        subtitle={t.sync.subtitle}
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 40 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero card */}
+        <View style={styles.heroWrap}>
+          <SyncHeroCard
+            active={active}
+            onToggle={handleToggle}
+            deviceName={deviceName}
+          />
+        </View>
+
+        {/* Sender: waiting for receiver to connect */}
+        {isSenderWaiting && (
+          <View style={styles.statusCard}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={[typography.small, styles.statusText]}>
+              {t.sync.waitingReceiver}
+            </Text>
+            <PrimaryButton
+              onPress={cancelSync}
+              variant="ghost"
+              size="md"
+              style={{ marginTop: spacing[3] }}
+            >
+              {t.common.cancel}
+            </PrimaryButton>
+          </View>
+        )}
+
+        {/* Connected / transferring / result */}
+        {showProgress && (
+          <View style={styles.statusCard}>
+            {isConnected ? (
+              <>
+                <Ionicons
+                  name={
+                    syncRole === SyncRole.RECEIVER
+                      ? "cloud-download-outline"
+                      : "cloud-upload-outline"
+                  }
+                  size={48}
+                  color={colors.primary}
+                />
+                {syncRole === SyncRole.SENDER ? (
+                  <>
+                    <Text style={[typography.small, styles.statusText]}>
+                      {t.sync.receiverReady}
+                    </Text>
+                    <PrimaryButton
+                      onPress={startSync}
+                      size="lg"
+                      style={{ marginTop: spacing[3] }}
+                    >
+                      {t.sync.start}
+                    </PrimaryButton>
+                  </>
+                ) : (
+                  <Text style={[typography.small, styles.statusText]}>
+                    {t.sync.waitingSender}
+                  </Text>
+                )}
+                <PrimaryButton
+                  onPress={cancelSync}
+                  variant="ghost"
+                  size="md"
+                  style={{ marginTop: spacing[2] }}
+                >
+                  {t.common.cancel}
+                </PrimaryButton>
+              </>
+            ) : (
+              <>
+                <View style={styles.progressIconWrap}>
+                  <Ionicons
+                    name={
+                      isCompleted
+                        ? "checkmark-circle"
+                        : isError
+                        ? "alert-circle"
+                        : syncRole === SyncRole.RECEIVER
+                        ? "cloud-download"
+                        : "cloud-upload"
+                    }
+                    size={52}
+                    color={
+                      isError
+                        ? colors.danger
+                        : isCompleted
+                        ? colors.successDeep
+                        : colors.primary
+                    }
+                  />
+                  {isTransferring && (
+                    <ActivityIndicator
+                      size="large"
+                      color={colors.primary}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  )}
+                </View>
+                <View style={styles.progressBarBg}>
+                  <View
+                    style={[
+                      styles.progressBarFill,
+                      {
+                        width: `${syncProgress.progress}%` as `${number}%`,
+                        backgroundColor: isError
+                          ? colors.danger
+                          : colors.primary,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    typography.small,
+                    { color: colors.textBody, textAlign: "center" },
+                  ]}
+                >
+                  {syncProgress.message
+                    ? t.status(syncProgress.message)
+                    : `${syncProgress.progress}%`}
+                </Text>
+                {isCompleted || isError ? (
+                  <PrimaryButton
+                    onPress={() => {
+                      setSyncRole(null);
+                      setSyncProgress({ status: SyncStatus.IDLE, progress: 0 });
+                      if (isError) {
+                        ucRef.current?.endSession().catch(showError);
+                      }
+                    }}
+                    size="lg"
+                    style={{ marginTop: spacing[3] }}
+                  >
+                    {isCompleted ? t.common.done : t.common.close}
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton
+                    onPress={cancelSync}
+                    variant="ghost"
+                    size="md"
+                    style={{ marginTop: spacing[3] }}
+                  >
+                    {t.common.cancel}
+                  </PrimaryButton>
+                )}
+              </>
+            )}
+          </View>
+        )}
+
+        {/* Discovery section — hidden while a sync role is active */}
+        {!isSenderWaiting && !showProgress && (
+          <ListSection title={t.sync.devices}>
+            {!active && (
+              <View style={styles.emptyRow}>
+                <Text
+                  style={[
+                    typography.small,
+                    { color: colors.textMuted, textAlign: "center" },
+                  ]}
+                >
+                  {t.sync.enableHint}
+                </Text>
+              </View>
+            )}
+            {active && discoveredDevices.length === 0 && (
+              <View style={styles.emptyRow}>
+                <ActivityIndicator size="small" color={colors.textMuted} />
+                <Text
+                  style={[
+                    typography.small,
+                    {
+                      color: colors.textMuted,
+                      marginTop: spacing[2],
+                      textAlign: "center",
+                    },
+                  ]}
+                >
+                  {t.sync.noDevice}
+                </Text>
+              </View>
+            )}
+            {active &&
+              discoveredDevices.map((d, i) => (
+                <DeviceDiscoveryRow
+                  key={d.id}
+                  name={d.name}
+                  onPress={() => handleDevicePress(d)}
+                  isLast={i === discoveredDevices.length - 1}
+                />
+              ))}
+          </ListSection>
+        )}
+
+        {/* Privacy footer */}
+        <View style={styles.privacyRow}>
+          <Ionicons
+            name="wifi-outline"
+            size={16}
+            color={colors.textMuted}
+            style={{ marginTop: 1 }}
+          />
+          <Text style={styles.privacyText}>
+            {t.sync.privacyBefore}{" "}
+            <Text style={{ color: colors.textStrong, fontWeight: "600" }}>
+              {t.sync.privacyDirect}
+            </Text>
+            {t.sync.privacyAfter}
+          </Text>
+        </View>
+      </ScrollView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
+  root: { flex: 1, backgroundColor: colors.bg },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  content: { paddingTop: spacing[2] },
+  heroWrap: {
+    marginHorizontal: spacing[4],
+    marginBottom: 22,
   },
-  roleSelection: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  roleHeading: {
-    fontSize: 22,
-    fontWeight: "bold",
-    marginBottom: 12,
-    color: colorPalette.neutral.main,
-    textAlign: "center",
-  },
-  roleDescription: {
-    fontSize: 16,
-    marginBottom: 32,
-    color: colorPalette.neutral.light,
-    textAlign: "center",
-  },
-  roleButton: {
-    flexDirection: "row",
+  statusCard: {
+    marginHorizontal: spacing[4],
+    marginBottom: 22,
+    backgroundColor: colors.bgElevated,
+    borderRadius: radii.xl,
+    padding: spacing[5],
     alignItems: "center",
-    backgroundColor: colorPalette.neutral.white,
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  roleTextContainer: {
-    marginLeft: 16,
-    flex: 1,
-  },
-  roleButtonTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 4,
-    color: colorPalette.neutral.main,
-  },
-  roleButtonDescription: {
-    fontSize: 14,
-    color: colorPalette.neutral.light,
-  },
-  deviceListContainer: {
-    flex: 1,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    marginBottom: 16,
-    color: colorPalette.neutral.main,
-  },
-  deviceList: {
-    flex: 1,
-  },
-  deviceItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: colorPalette.neutral.white,
-    borderRadius: 10,
-    padding: 16,
-    marginBottom: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  deviceName: {
-    flex: 1,
-    fontSize: 16,
-    marginLeft: 12,
-    color: colorPalette.neutral.main,
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  emptyStateText: {
-    fontSize: 16,
-    marginBottom: 16,
-    color: colorPalette.neutral.light,
-  },
-  cancelButton: {
-    backgroundColor: colorPalette.neutral.lighter,
-    borderRadius: 10,
-    padding: 16,
-    alignItems: "center",
-    marginTop: 16,
-  },
-  cancelButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colorPalette.neutral.main,
-  },
-  waitingContainer: {
-    flex: 1,
-  },
-  statusContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colorPalette.neutral.white,
-    borderRadius: 12,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    ...elevation[1],
   },
   statusText: {
-    fontSize: 16,
+    color: colors.textBody,
     textAlign: "center",
-    marginTop: 20,
-    color: colorPalette.neutral.main,
+    marginTop: spacing[3],
   },
-  progressContainer: {
-    flex: 1,
+  progressIconWrap: {
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 52,
+    height: 52,
   },
-  progressBarContainer: {
-    height: 12,
-    backgroundColor: colorPalette.neutral.lighter,
-    borderRadius: 6,
-    marginBottom: 12,
+  progressBarBg: {
+    width: "100%",
+    height: 6,
+    backgroundColor: colors.border,
+    borderRadius: 999,
     overflow: "hidden",
+    marginVertical: spacing[3],
   },
-  progressBar: {
-    height: "100%",
-    backgroundColor: colorPalette.primary.main,
-  },
-  progressBarError: {
-    backgroundColor: colorPalette.primary.main,
-  },
-  progressText: {
-    fontSize: 16,
-    color: colorPalette.neutral.main,
-    textAlign: "center",
-    marginBottom: 24,
-  },
-  doneButton: {
-    backgroundColor: colorPalette.primary.main,
-    borderRadius: 10,
-    padding: 16,
+  progressBarFill: { height: "100%", borderRadius: 999 },
+  emptyRow: {
+    padding: spacing[5],
     alignItems: "center",
   },
-  doneButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colorPalette.neutral.white,
+  privacyRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing[2],
+    paddingHorizontal: spacing[5],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[4],
   },
-  connectedContainer: {
+  privacyText: {
     flex: 1,
-  },
-  connectedText: {
-    fontSize: 16,
-    color: colorPalette.neutral.main,
-    marginBottom: 32,
-  },
-  syncButton: {
-    backgroundColor: colorPalette.primary.main,
-    borderRadius: 10,
-    padding: 16,
-    alignItems: "center",
-  },
-  syncButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: colorPalette.neutral.white,
-  },
-  dataWaitingAnimation: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
-  waitingSpinner: {
-    marginLeft: 12,
-  },
-  progressIconContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
-  progressSpinner: {
-    marginLeft: 12,
+    fontSize: 12,
+    color: colors.textBody,
+    lineHeight: 18,
   },
 });

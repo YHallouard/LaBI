@@ -69,8 +69,8 @@ describe("translations", () => {
   );
 
   test("translate a sync error and keep its technical detail", () => {
-    expect(fr.status("Export failed: disk full")).toBe(
-      "L'export a échoué : disk full"
+    expect(fr.status("Failed to send data: disk full")).toBe(
+      "L'envoi a échoué : disk full"
     );
   });
 

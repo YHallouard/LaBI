@@ -8,18 +8,22 @@ import ts from "typescript";
  */
 const ROOT = path.resolve(__dirname, "../../../..");
 
-// Anciens écrans que l'app n'affiche plus.
-const UNUSED_FILES = ["ManualImportModal.tsx", "AiImportScreen.tsx"];
-
 // Identiques dans toutes les langues.
-const ALLOWED = ["Héméa", "contact.hemea@gmail.com"];
+const ALLOWED = [
+  "Héméa",
+  "contact.hemea@gmail.com",
+  "Yann Hallouard",
+  "© 2024-2026 Yann Hallouard ·",
+  "LinkedIn",
+  "SQLite",
+];
 
 /** Propriétés, JSX ou objet, dont la valeur s'affiche ou se fait lire. */
 const TEXT_PROPS =
-  /^(title|subtitle|label|hint|badge|message|subMessage|text|placeholder|headerTitle|tabBarLabel|errorMessage|accessibility(Label|Hint))$/;
+  /^(title|subtitle|label|detail|hint|badge|message|subMessage|text|placeholder|headerTitle|tabBarLabel|errorMessage|accessibility(Label|Hint))$/;
 
 /** Appels dont les arguments s'affichent. */
-const TEXT_CALLS = /^(Alert\.alert|set\w*(Error|Message)|renderStatCard)$/;
+const TEXT_CALLS = /^(Alert\.alert|set\w*(Error|Msg)|showError)$/;
 
 const DISPLAYING_OPERATORS = [
   ts.SyntaxKind.BarBarToken,
@@ -109,9 +113,7 @@ const listScreens = (directory: string): string[] =>
     if (entry.isDirectory()) {
       return entry.name === "__tests__" ? [] : listScreens(full);
     }
-    return entry.name.endsWith(".tsx") && !UNUSED_FILES.includes(entry.name)
-      ? [full]
-      : [];
+    return entry.name.endsWith(".tsx") ? [full] : [];
   });
 
 describe("hard-coded texts", () => {
@@ -138,10 +140,9 @@ describe("hard-coded texts", () => {
   });
 
   test("are absent from the app", () => {
-    const files = [
-      path.join(ROOT, "App.tsx"),
-      ...listScreens(path.join(ROOT, "src/presentation")),
-    ];
+    const files = ["app", "src/design-system", "src/presentation"].flatMap(
+      (directory) => listScreens(path.join(ROOT, directory))
+    );
     expect(files.length).toBeGreaterThan(30);
 
     expect(

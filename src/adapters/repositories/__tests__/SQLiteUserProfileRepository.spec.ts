@@ -674,12 +674,10 @@ describe("SQLiteUserProfileRepository", () => {
     });
   });
 
-  test("should return null in retrieve when error in getAllAsync", async () => {
+  test("should not report an unreadable profile as missing", async () => {
     mockDb.getAllAsync.mockRejectedValueOnce(new Error("Database error"));
 
-    const result = await repository.retrieve();
-
-    expect(result).toBeNull();
+    await expect(repository.retrieve()).rejects.toThrow("Database error");
   });
 
   test("should return null in reset when error in execAsync", async () => {

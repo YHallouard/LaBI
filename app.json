@@ -3,11 +3,12 @@
     "name": "Héméa",
     "slug": "Héméa",
     "version": "1.5.0",
+    "scheme": "hemea",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon-ios.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/icon-splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#f8f9fa"
     },
@@ -15,6 +16,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.hemea",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to allow you to select and upload a profile picture for your health profile.",
         "NSLocalNetworkUsageDescription": "$(PRODUCT_NAME) uses local network to sync data between devices",
         "NSBonjourServices": [
@@ -25,7 +27,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/icon-android.png",
         "backgroundColor": "#2C7BE5"
       },
       "package": "com.anonymous.hemea",
@@ -40,11 +42,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "expo-router",
       [
         "expo-splash-screen",
         {
           "backgroundColor": "#f8f9fa",
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/icon-splash.png",
           "imageWidth": 200,
           "resizeMode": "contain"
         }

@@ -1,186 +1,120 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LAB_VALUE_KEYS } from "../../../config/LabConfig";
+import type {
+  BiologicalAnalysis,
+  LabValue,
+} from "../../../domain/entities/BiologicalAnalysis";
 import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-  TouchableOpacity,
-  RefreshControl,
-} from "react-native";
-import { BiologicalAnalysis } from "../../../domain/entities/BiologicalAnalysis";
-import { GetAnalysesUseCase } from "../../../domain/usecases/GetAnalysesUseCase";
-import { DeleteAnalysisUseCase } from "../../../domain/usecases/DeleteAnalysisUseCase";
-import { AnalysisCard } from "../../components/AnalysisCard";
-import { StackNavigationProp } from "@react-navigation/stack";
-import { HomeStackParamList } from "../../../types/navigation";
-import { Ionicons } from "@expo/vector-icons";
-import { ScreenLayout } from "../../components/ScreenLayout";
+  AnalysisCard,
+  Banner,
+  colors,
+  ScreenHeader,
+  spacing,
+} from "../../../design-system";
 import { EmptyState } from "../../components/EmptyState";
-import { colorPalette } from "../../../config/themes";
+import { useUseCases } from "../../contexts/UseCasesContext";
+import {
+  isOutOfRange,
+  useReferenceRanges,
+} from "../../hooks/useReferenceRanges";
 import { useLanguage } from "../../i18n";
 
-type AllAnalysesScreenProps = {
-  getAnalysesUseCase: GetAnalysesUseCase;
-  deleteAnalysisUseCase: DeleteAnalysisUseCase;
-  navigation: StackNavigationProp<HomeStackParamList, "AllAnalysesScreen">;
-};
-
-export const AllAnalysesScreen: React.FC<AllAnalysesScreenProps> = ({
-  navigation,
-  getAnalysesUseCase,
-}) => {
+export function AllAnalysesScreen() {
   const { t } = useLanguage();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { bundle } = useUseCases();
+  const getRange = useReferenceRanges();
+  const [analyses, setAnalyses] = useState<BiologicalAnalysis[] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
-  const [analyses, setAnalyses] = useState<BiologicalAnalysis[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!bundle) return;
+      let isCurrent = true;
+      bundle.getAnalyses
+        .execute("desc")
+        .then((loaded) => {
+          if (!isCurrent) return;
+          setAnalyses(loaded);
+          setHasFailed(false);
+        })
+        .catch((error) => {
+          console.error("Failed to load the analyses", error);
+          if (isCurrent) setHasFailed(true);
+        });
+      return () => {
+        isCurrent = false;
+      };
+    }, [bundle])
+  );
 
-  useEffect(() => {
-    if (getAnalysesUseCase) {
-      loadAnalyses();
-    }
-  }, [getAnalysesUseCase, navigation]);
+  const isLoading = !analyses || !getRange;
 
-  const loadAnalyses = async (isRefresh: boolean = false): Promise<void> => {
-    try {
-      if (!isRefresh) {
-        setLoading(true);
-      }
-      const result = await getAnalysesUseCase.execute("desc");
-      setAnalyses(result);
-      setError(null);
-    } catch (err) {
-      console.error(err);
-      setError(t.analysis.loadAllError);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
+  const renderAnalysis = ({ item }: { item: BiologicalAnalysis }) => {
+    const date = new Date(item.date);
+    const read = LAB_VALUE_KEYS.flatMap((key) => {
+      const value = (item[key] as LabValue | null | undefined)?.value;
+      return value == null ? [] : [{ key, value }];
+    });
+    const alerts = read.filter(
+      ({ key, value }) => getRange && isOutOfRange(value, getRange(key, date))
+    ).length;
 
-  const onRefresh = (): void => {
-    setRefreshing(true);
-    loadAnalyses(true);
-  };
-
-  const navigateToAnalysisDetails = (analysis: BiologicalAnalysis): void => {
-    navigation.navigate("AnalysisDetails", { analysisId: analysis.id });
-  };
-
-  const renderAnalysisItem = ({ item }: { item: BiologicalAnalysis }) => {
     return (
       <AnalysisCard
-        analysis={item}
-        onPress={() => navigateToAnalysisDetails(item)}
+        date={date.toLocaleDateString(t.locale, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })}
+        label={
+          read.length > 0
+            ? t.analysis.markers(read.length)
+            : t.analysis.fallback
+        }
+        value={alerts > 0 ? t.analysis.outOfRange(alerts) : t.analysis.normal}
+        unit=""
+        alert={alerts > 0}
+        onPress={() => router.push(`/analyses/${item.id}`)}
       />
     );
   };
 
-  if (loading && !refreshing) {
-    return (
-      <ScreenLayout scrollable={false}>
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colorPalette.primary.main} />
-          <Text style={styles.loadingText}>{t.analysis.loadingAll}</Text>
-        </View>
-      </ScreenLayout>
-    );
-  }
-
-  if (error && !refreshing) {
-    return (
-      <ScreenLayout scrollable={false}>
-        <View style={styles.centered}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={60}
-            color={colorPalette.feedback.error}
-          />
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={() => loadAnalyses(true)}
-          >
-            <Text style={styles.retryButtonText}>{t.common.retry}</Text>
-          </TouchableOpacity>
-        </View>
-      </ScreenLayout>
-    );
-  }
-
-  if (analyses.length === 0 && !refreshing) {
-    return (
-      <ScreenLayout scrollable={false}>
-        <EmptyState
-          navigation={navigation}
-          message={t.analysis.noneTitle}
-          subMessage={t.analysis.noneHint}
-          iconName="file-tray-outline"
-        />
-      </ScreenLayout>
-    );
-  }
-
   return (
-    <ScreenLayout scrollable={false} style={styles.layout}>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <ScreenHeader title={t.home.allAnalyses} onBack={() => router.back()} />
+      {hasFailed && (
+        <View style={styles.error}>
+          <Banner kind="error">{t.analysis.loadError}</Banner>
+        </View>
+      )}
       <FlatList
-        data={analyses}
-        keyExtractor={(item) => item.id}
-        renderItem={renderAnalysisItem}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={[colorPalette.primary.main]}
-            tintColor={colorPalette.primary.main}
-            title={t.common.pullToRefresh}
-            titleColor={colorPalette.neutral.light}
-          />
+        data={isLoading ? [] : analyses}
+        keyExtractor={({ id }) => id}
+        renderItem={renderAnalysis}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.list,
+          { paddingBottom: insets.bottom + spacing[8] },
+        ]}
+        ListEmptyComponent={
+          hasFailed ? undefined : isLoading ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <EmptyState hint={t.analysis.empty} />
+          )
         }
-        showsVerticalScrollIndicator={true}
-        ListFooterComponent={() => <View style={styles.bottomSpacer} />}
       />
-    </ScreenLayout>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  layout: {
-    paddingTop: 0,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  errorText: {
-    fontSize: 18,
-    color: colorPalette.feedback.error,
-    textAlign: "center",
-    marginTop: 16,
-    marginBottom: 20,
-  },
-  retryButton: {
-    backgroundColor: colorPalette.primary.main,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    marginTop: 10,
-  },
-  retryButtonText: {
-    color: colorPalette.neutral.white,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  loadingText: {
-    fontSize: 16,
-    color: colorPalette.neutral.light,
-    marginTop: 16,
-  },
-  bottomSpacer: {
-    height: 110,
-  },
+  root: { flex: 1, backgroundColor: colors.bg },
+  error: { paddingHorizontal: spacing[4] },
+  list: { paddingHorizontal: spacing[4], paddingTop: spacing[2] },
 });
