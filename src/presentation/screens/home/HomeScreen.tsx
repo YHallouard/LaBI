@@ -29,7 +29,11 @@ import { EmptyState } from "../../components/EmptyState";
 import { useUseCases } from "../../contexts/UseCasesContext";
 import { buildCategories, useMarkerCharts } from "../../hooks/useMarkerCharts";
 import { useLanguage } from "../../i18n";
-import { hasSystemTabBar, useTabInsets } from "../../navigation/tabs";
+import {
+  hasSystemTabBar,
+  tabInsetAdjustment,
+  useTabInsets,
+} from "../../navigation/tabs";
 import { BalanceCard } from "./BalanceCard";
 import { PinnedChartCard } from "./PinnedChartCard";
 import { CompactBar, ProfileHero } from "./ProfileHero";
@@ -169,6 +173,7 @@ export function HomeScreen() {
       <Animated.ScrollView
         onScroll={onScroll}
         scrollEventThrottle={16}
+        contentInsetAdjustmentBehavior={tabInsetAdjustment}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.content,

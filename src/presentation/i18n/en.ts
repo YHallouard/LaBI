@@ -54,7 +54,8 @@ export const en: Translations = {
     back: "Back",
     pageNotFound: "Page not found",
     backHome: "Back to home",
-    initFailed: "The app could not start. Close it, then open it again.",
+    initFailed:
+      "The app could not start. Your reports have not been deleted. Close it, then open it again.",
   },
   tabs: {
     home: "Home",

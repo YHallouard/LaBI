@@ -12,7 +12,7 @@ import {
   typography,
 } from "../../../design-system";
 import { useLanguage } from "../../i18n";
-import { useTabInsets } from "../../navigation/tabs";
+import { tabInsetAdjustment, useTabInsets } from "../../navigation/tabs";
 
 function UploadChoices() {
   const { t } = useLanguage();
@@ -112,6 +112,7 @@ export function UploadTabScreen() {
   return (
     <ScrollView
       style={styles.root}
+      contentInsetAdjustmentBehavior={tabInsetAdjustment}
       contentContainerStyle={{ paddingTop: top, paddingBottom: bottom }}
     >
       <ScreenHeader title={t.upload.title} subtitle={t.upload.choose} />

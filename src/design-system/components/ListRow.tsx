@@ -42,16 +42,16 @@ export function ListRow({
           />
         </View>
       ) : null}
-      <Text
-        style={[
-          typography.body,
-          destructive && { color: colors.danger },
-          styles.title,
-        ]}
-      >
-        {title}
-      </Text>
-      <View style={styles.right}>
+      <View style={styles.text}>
+        <Text
+          style={[
+            typography.body,
+            styles.title,
+            destructive && { color: colors.danger },
+          ]}
+        >
+          {title}
+        </Text>
         {detail ? (
           <Text
             style={[
@@ -63,10 +63,10 @@ export function ListRow({
             {detail}
           </Text>
         ) : null}
-        {onPress && (
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
-        )}
       </View>
+      {onPress && (
+        <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+      )}
       {!isLast && <View style={styles.divider} />}
     </Pressable>
   );
@@ -87,18 +87,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: spacing[3],
   },
-  title: {
-    flex: 1,
-    color: colors.textStrong,
-  },
-  right: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  detail: {
-    color: colors.textMuted,
-  },
+  text: { flex: 1, gap: 2, marginRight: spacing[2] },
+  title: { color: colors.textStrong },
+  detail: { color: colors.textBody },
   divider: {
     position: "absolute",
     left: 52,

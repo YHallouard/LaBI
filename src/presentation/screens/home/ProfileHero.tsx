@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     paddingHorizontal: spacing[4],
-    backgroundColor: "rgba(255,255,255,0.94)",
+    backgroundColor: colors.bgElevated,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(18,38,63,0.08)",
   },

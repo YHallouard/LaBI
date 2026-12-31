@@ -13,7 +13,7 @@ import {
 import { useLanguage } from "../i18n";
 import type { MarkerCategory, MarkerSeries } from "../hooks/useMarkerCharts";
 import { isOutOfRange } from "../hooks/useReferenceRanges";
-import { useTabInsets } from "../navigation/tabs";
+import { tabInsetAdjustment, useTabInsets } from "../navigation/tabs";
 import { PinButton } from "./PinButton";
 import { TrendChart } from "./TrendChart";
 
@@ -134,8 +134,6 @@ interface Props {
   onTogglePin: (labKey: string) => void;
   header?: React.ReactElement;
   empty: React.ReactElement;
-  /** L'en-tête d'iOS couvre le haut de la liste. */
-  isUnderHeader?: boolean;
 }
 
 export function MarkerList({
@@ -144,7 +142,6 @@ export function MarkerList({
   onTogglePin,
   header,
   empty,
-  isUnderHeader = false,
 }: Props) {
   const { t } = useLanguage();
   const insets = useTabInsets();
@@ -155,7 +152,7 @@ export function MarkerList({
       <SectionList
         sections={categories}
         keyExtractor={({ key }) => key}
-        contentInsetAdjustmentBehavior={isUnderHeader ? "automatic" : undefined}
+        contentInsetAdjustmentBehavior={tabInsetAdjustment}
         contentContainerStyle={{
           paddingTop: insets.top,
           paddingBottom: insets.bottom,

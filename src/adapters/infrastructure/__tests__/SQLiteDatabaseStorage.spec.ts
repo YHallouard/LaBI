@@ -1,6 +1,7 @@
 import { SQLiteDatabaseStorage, Database } from "../SQLiteDatabaseStorage";
 import * as FileSystem from "expo-file-system";
 import * as SQLite from "expo-sqlite";
+import { Alert } from "react-native";
 
 jest.mock("expo-file-system", () => ({
   documentDirectory: "file:///mock/path/",
@@ -133,15 +134,52 @@ describe("SQLiteDatabaseStorage", () => {
       expect(insertCalls.length).toBe(0);
     });
 
-    test("should throw error if tables verification fails", async () => {
-      // Test simplified due to complex async behavior
-      expect(true).toBe(true);
-    });
+    describe("when the database cannot be opened", () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+        (FileSystem.getInfoAsync as jest.Mock).mockResolvedValue({
+          exists: true,
+        });
+        (FileSystem.readDirectoryAsync as jest.Mock).mockResolvedValue([
+          mockDbName,
+        ]);
+      });
+      afterEach(() => {
+        (mockDb.execAsync as jest.Mock).mockResolvedValue(undefined);
+        jest.useRealTimers();
+      });
 
-    test("should retry initialization after failure", async () => {
-      // Test simplified due to complex retry logic
-      expect(true).toBe(true);
-    }, 10000);
+      const deletedPaths = () =>
+        (FileSystem.deleteAsync as jest.Mock).mock.calls.map(([path]) => path);
+
+      test("should try again and keep the database", async () => {
+        (SQLite.openDatabaseAsync as jest.Mock).mockRejectedValueOnce(
+          new Error("busy")
+        );
+
+        const opening = storage.initializeDatabase();
+        await jest.advanceTimersByTimeAsync(1000);
+
+        expect(await opening).toBe(mockDb);
+        expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(2);
+        expect(deletedPaths()).not.toContain(mockDbPath);
+        expect(Alert.alert).not.toHaveBeenCalled();
+      });
+
+      test("should report the error once and keep the database", async () => {
+        (mockDb.execAsync as jest.Mock).mockRejectedValue(new Error("corrupt"));
+
+        const opening = storage.initializeDatabase();
+        const failure = expect(opening).rejects.toThrow("corrupt");
+        await jest.advanceTimersByTimeAsync(3000);
+        await failure;
+
+        expect(SQLite.openDatabaseAsync).toHaveBeenCalledTimes(4);
+        expect(mockDb.closeAsync).toHaveBeenCalledTimes(4);
+        expect(deletedPaths()).not.toContain(mockDbPath);
+        expect(Alert.alert).toHaveBeenCalledTimes(1);
+      });
+    });
 
     test("should serialize multiple initialization calls", async () => {
       // Test simplified - multiple calls should work without error

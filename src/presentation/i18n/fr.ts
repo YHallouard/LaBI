@@ -96,7 +96,7 @@ export const fr = {
     pageNotFound: "Page introuvable",
     backHome: "Retour à l'accueil",
     initFailed:
-      "L'application n'a pas pu démarrer. Fermez-la puis ouvrez-la à nouveau.",
+      "L'application n'a pas pu démarrer. Vos analyses n'ont pas été effacées. Fermez-la puis ouvrez-la à nouveau.",
   },
   tabs: {
     home: "Accueil",

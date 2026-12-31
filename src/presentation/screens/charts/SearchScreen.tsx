@@ -102,7 +102,6 @@ export function SearchScreen() {
         categories={categories}
         pinned={pinned}
         onTogglePin={togglePin}
-        isUnderHeader={hasSystemTabBar}
         header={
           <View>
             {!hasSystemTabBar && (
