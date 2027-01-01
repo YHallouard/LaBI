@@ -2,7 +2,7 @@
   "expo": {
     "name": "Héméa",
     "slug": "Héméa",
-    "version": "1.5.0",
+    "version": "2.1.0",
     "scheme": "hemea",
     "orientation": "portrait",
     "icon": "./assets/icon-ios.png",
