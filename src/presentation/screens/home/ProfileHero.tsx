@@ -18,6 +18,7 @@ import {
 } from "../../../design-system";
 import { resolveProfileImageUri } from "../../../infrastructure/profile/profileImageStorage";
 import { useLanguage } from "../../i18n";
+import { useTabInsets } from "../../navigation/tabs";
 
 const COMPACT_BAR_HEIGHT = 58;
 
@@ -111,6 +112,7 @@ export function CompactBar({
   onOpenSettings,
 }: CompactBarProps) {
   const { top } = useSafeAreaInsets();
+  const { left, right } = useTabInsets();
   const { displayName, avatar } = useIdentity(profile);
   const [isMounted, setIsMounted] = useState(false);
 
@@ -133,7 +135,12 @@ export function CompactBar({
     <Animated.View
       style={[
         styles.compact,
-        { height: COMPACT_BAR_HEIGHT + top, paddingTop: top },
+        {
+          height: COMPACT_BAR_HEIGHT + top,
+          paddingTop: top,
+          paddingLeft: spacing[4] + left,
+          paddingRight: spacing[4] + right,
+        },
         animated,
       ]}
     >
@@ -173,7 +180,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: spacing[4],
     backgroundColor: colors.bgElevated,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(18,38,63,0.08)",
