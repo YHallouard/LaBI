@@ -114,6 +114,7 @@ export const fr = {
     sync: "Synchronisation",
     database: "Base de données",
     privacy: "Confidentialité",
+    contribute: "Améliorer la lecture",
     help: "Centre d'aide",
     about: "À propos",
   },
@@ -331,6 +332,10 @@ export const fr = {
         text: "Vos PDF et vos photos sont lus sur votre appareil et ne sont jamais envoyés. Le modèle qui les lit est inclus dans l'application.",
       },
       {
+        title: "Mesures de lecture",
+        text: "La durée et le résultat de vos dernières lectures restent sur votre appareil. Vous pouvez les désactiver, ou nous les envoyer par e-mail, depuis « Améliorer la lecture ».",
+      },
+      {
         title: "Base chiffrée",
         text: "Votre base de données locale est chiffrée par SQLCipher. Vos données restent protégées même si quelqu'un accède aux fichiers de votre appareil.",
       },
@@ -344,6 +349,52 @@ export const fr = {
     openInBrowser: "Ouvrir dans le navigateur",
     disclaimer:
       "Cette application n'est pas un dispositif médical. Les informations sont données à titre indicatif uniquement.",
+  },
+  contribute: {
+    subtitle: "Aidez-nous à améliorer le modèle",
+    sections: [
+      {
+        title: "Pourquoi contribuer ?",
+        text: "Le modèle lit vos documents directement sur votre appareil. Sa vitesse change d'un appareil à l'autre : vos mesures nous aident à l'améliorer là où il est lent ou échoue.",
+      },
+      {
+        title: "Ce que vous partagez",
+        text: "Le modèle et la mémoire de votre appareil, les versions du système et de l'app, et pour vos dernières lectures : le résultat, le nombre de pages et de mots, et les durées. Ni vos documents, ni vos résultats, ni votre profil.",
+      },
+      {
+        title: "Comment ça marche",
+        text: "L'app prépare un e-mail que vous pouvez relire et modifier. Rien ne part tant que vous ne l'envoyez pas vous-même. Nous verrons votre adresse e-mail, comme pour tout message. N'y joignez pas vos analyses.",
+      },
+    ],
+    keepStats: "Garder les mesures de lecture",
+    keepStatsHint:
+      "Sur cet appareil uniquement. Désactiver efface les mesures déjà gardées.",
+    preview: "Contenu de l'e-mail",
+    openDraft: "Préparer l'e-mail",
+    empty:
+      "Aucune mesure pour l'instant. Elles apparaîtront après votre première lecture de document.",
+    noMailTitle: "Aucune app d'e-mail",
+    noMailText: (email: string) =>
+      `Vous pouvez copier le contenu affiché et l'envoyer à ${email}.`,
+    emailSubject: "Héméa : mesures de lecture",
+    emailIntro: "Bonjour, voici les mesures de lecture de mon appareil.",
+    device: "Appareil :",
+    memory: (gigabytes: number) => `${gigabytes} Go`,
+    system: "Système :",
+    app: "Version de l'app :",
+    model: "Version du modèle :",
+    reading: (index: number) => `Lecture ${index} :`,
+    size: (pages?: number, words?: number) =>
+      `pages : ${pages ?? "–"}, mots : ${words ?? "–"}`,
+    text: "lecture du texte :",
+    loading: "chargement du modèle :",
+    analysis: "analyse :",
+    outcomes: {
+      completed: "terminée",
+      interrupted: "interrompue",
+      textFailed: "échec de la lecture du texte",
+      modelFailed: "échec du modèle",
+    },
   },
   sync: {
     subtitle: "Entre appareils, sur le même réseau",

@@ -32,5 +32,7 @@ export interface OnePassPageResult {
 }
 
 export interface OnePassEngine {
+  /** Charge le modèle s'il ne l'est pas déjà. */
+  prepare(): Promise<void>;
   readPage(page: PageWords, pageIndex: number): Promise<OnePassPageResult>;
 }

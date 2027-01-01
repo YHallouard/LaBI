@@ -10,6 +10,8 @@ export class InMemoryOnePassEngine implements OnePassEngine {
 
   constructor(private readonly pages: OnePassPageResult[] = []) {}
 
+  async prepare(): Promise<void> {}
+
   async readPage(
     _page: PageWords,
     pageIndex: number

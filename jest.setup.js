@@ -111,7 +111,7 @@ jest.mock('expo-blur', () => ({
 jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(),
   getItemAsync: jest.fn(),
-  deleteItemAsync: jest.fn(),
+  deleteItemAsync: jest.fn(async () => undefined),
 }));
 
 // Mock expo-image-picker
@@ -134,13 +134,6 @@ jest.mock('expo-document-picker', () => ({
   DocumentPickerOptions: {
     type: 'application/pdf',
   },
-}));
-
-jest.mock('expo-sharing', () => ({
-  shareAsync: jest.fn(),
-  isAvailableAsync: jest.fn().mockResolvedValue(true),
-  dismissReader: jest.fn(),
-  SharingOptions: {},
 }));
 
 // Note: StyleSheet.flatten mock is handled individually in test files that need it

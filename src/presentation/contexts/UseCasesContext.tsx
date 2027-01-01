@@ -11,6 +11,7 @@ import { initializeApp } from "../../infrastructure/AppInitializer";
 import { RepositoryFactory } from "../../infrastructure/repositories/RepositoryFactory";
 import { ProfileService } from "../../domain/services/ProfileService";
 import { getDatabaseStorage } from "../../infrastructure/database/DatabaseInitializer";
+import { StoredReadingStats } from "../../adapters/services/StoredReadingStats";
 import { OnDeviceOcrService } from "../../adapters/services/OnDeviceOcrService";
 import { NativeTextExtractor } from "../../adapters/services/NativeTextExtractor";
 import { OrtWordPassEngine } from "../../adapters/services/OrtWordPassEngine";
@@ -131,7 +132,8 @@ export const UseCasesProvider: React.FC<{ children: React.ReactNode }> = ({
       analyzePdfUseCase: new AnalyzePdfUseCase(
         new OnDeviceOcrService(
           new NativeTextExtractor(),
-          new OrtWordPassEngine(modelSource)
+          new OrtWordPassEngine(modelSource),
+          { stats: new StoredReadingStats() }
         ),
         biologicalRepo
       ),

@@ -5,6 +5,10 @@ import {
   OnePassPageResult,
 } from "../../ports/services/OnePassEngine";
 import { PageWords, TextExtractor } from "../../ports/services/TextExtractor";
+import type {
+  ReadingStat,
+  ReadingStats,
+} from "../../ports/services/ReadingStats";
 import { AgentEventBus } from "../../application/agents/AgentEventBus";
 import {
   FusedOnePassResult,
@@ -29,19 +33,25 @@ export const TEXT_STEP_DELAY_MS = 500;
  * elle dure (OCR d'une image ou d'un PDF scanné), et l'analyse.
  *
  * Date du prélèvement : celle lue par le modèle ; à défaut, la date du jour
- * est préremplie et signalée dans les avertissements (décision backlog n°4).
+ * est préremplie et signalée dans les avertissements.
  */
 export class OnDeviceOcrService implements OcrService {
   private readonly bus: AgentEventBus;
   private readonly now: () => Date;
+  private readonly stats?: ReadingStats;
 
   constructor(
     private readonly extractor: TextExtractor,
     private readonly engine: OnePassEngine,
-    options?: { eventBus?: AgentEventBus; now?: () => Date }
+    options?: {
+      eventBus?: AgentEventBus;
+      now?: () => Date;
+      stats?: ReadingStats;
+    }
   ) {
     this.bus = options?.eventBus ?? new AgentEventBus();
     this.now = options?.now ?? (() => new Date());
+    this.stats = options?.stats;
   }
 
   getEventBus(): AgentEventBus {
@@ -54,6 +64,10 @@ export class OnDeviceOcrService implements OcrService {
   ): Promise<OcrResult> {
     const unsubscribe = this.bridgeBusToProgressProcessor(progressProcessor);
     const isPdf = /\.pdf$/i.test(documentUri);
+    const startedAt = Date.now();
+    const stat: ReadingStat = { startedAt, outcome: "interrupted" };
+    // Notée dès le départ : si le système ferme l'app, la trace reste.
+    this.saveStat(stat);
     try {
       const texts = await this.runStep(
         "read-text",
@@ -61,16 +75,38 @@ export class OnDeviceOcrService implements OcrService {
         TEXT_STEP_DELAY_MS,
         () => this.readText(documentUri)
       );
+      stat.textMs = Date.now() - startedAt;
+      stat.pages = texts.length;
+      stat.words = texts.reduce((sum, page) => sum + page.words.length, 0);
+      this.saveStat(stat);
       return await this.runStep("analyze", ANALYSIS_STEP_LABEL, 0, async () => {
+        const loadingAt = Date.now();
+        await this.engine.prepare();
+        const analyzingAt = Date.now();
+        stat.loadMs = analyzingAt - loadingAt;
         const pages: OnePassPageResult[] = [];
         for (const [pageIndex, text] of texts.entries()) {
           pages.push(await this.engine.readPage(text, pageIndex));
         }
-        return this.toOcrResult(fuseOnePassPages(pages));
+        stat.modelMs = Date.now() - analyzingAt;
+        const result = this.toOcrResult(fuseOnePassPages(pages));
+        stat.outcome = "completed";
+        return result;
       });
+    } catch (error) {
+      stat.outcome = stat.textMs === undefined ? "textFailed" : "modelFailed";
+      throw error;
     } finally {
+      this.saveStat(stat);
       unsubscribe();
     }
+  }
+
+  /** Une mesure perdue ne doit jamais gêner la lecture. */
+  private saveStat(stat: ReadingStat): void {
+    this.stats
+      ?.save({ ...stat })
+      .catch((error) => console.warn("Reading stat not saved", error));
   }
 
   private async readText(documentUri: string): Promise<PageWords[]> {

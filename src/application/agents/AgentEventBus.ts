@@ -1,14 +1,7 @@
-import type { LabValueDTO } from "../../domain/schemas/LabSchemas";
+import type { LabValue } from "../../domain/entities/BiologicalAnalysis";
 
 export type AgentEvent =
   | { type: "step.started"; stepId: string; label: string }
-  | {
-      type: "step.retry";
-      stepId: string;
-      attempt: number;
-      maxAttempts: number;
-      error: string;
-    }
   | {
       type: "step.completed";
       stepId: string;
@@ -22,8 +15,7 @@ export type AgentEvent =
       error: string;
       finalAttempt: true;
     }
-  | { type: "value.extracted"; labKey: string; value: LabValueDTO }
-  | { type: "value.invalid"; labKey: string; reason: string }
+  | { type: "value.extracted"; labKey: string; value: LabValue }
   | { type: "analysis.partial"; missingCategories: string[] }
   | { type: "analysis.completed"; biomarkerCount: number };
 
