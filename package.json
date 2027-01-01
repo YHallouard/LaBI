@@ -24,14 +24,10 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
-    "@ai-sdk/mistral": "3.0.36",
     "@expo/ui": "58.2.1",
     "@expo/vector-icons": "^15.0.3",
-    "@mistralai/mistralai": "^1.6.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
-    "@types/uuid": "^10.0.0",
-    "ai": "6.0.177",
     "buffer": "6.0.3",
     "expo": "58.1.5",
     "expo-blur": "~58.0.7",
@@ -46,15 +42,12 @@
     "expo-linking": "58.0.18",
     "expo-router": "58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
     "expo-system-ui": "~58.0.7",
     "onnxruntime-react-native": "1.24.3",
     "react": "19.3.0",
-    "react-is": "19.3.0",
     "react-native": "0.88.2",
-    "react-native-device-info": "14.0.4",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-get-random-values": "~1.11.0",
     "react-native-reanimated": "4.7.1",
@@ -62,13 +55,10 @@
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
     "react-native-tcp-socket": "6.4.3",
-    "react-native-url-polyfill": "^2.0.0",
     "react-native-webview": "14.0.1",
     "react-native-worklets": "0.13.3",
     "react-native-zeroconf": "0.17.7",
-    "uuid": "^11.1.0",
-    "web-streams-polyfill": "^4.1.0",
-    "zod": "4.4.3"
+    "uuid": "^11.1.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
@@ -92,7 +82,6 @@
     "patch-package": "8.0.1",
     "prettier": "^2.0.0",
     "react-test-renderer": "19.3.0",
-    "ts-jest": "29.4.16",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.60.0"
   },

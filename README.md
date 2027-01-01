@@ -73,9 +73,9 @@ The mutation score indicates the percentage of mutations that were caught by tes
 - React Native with Expo
 - TypeScript
 - Expo SQLite for local storage
-- React Navigation for navigation
+- Expo Router for navigation
 - ONNX Runtime with an on-device model for document reading
-- React Native Chart Kit for visualizations
+- React Native SVG for charts
 
 ## Development
 

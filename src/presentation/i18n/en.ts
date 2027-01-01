@@ -73,6 +73,7 @@ export const en: Translations = {
     sync: "Sync",
     database: "Database",
     privacy: "Privacy",
+    contribute: "Improve reading",
     help: "Help center",
     about: "About",
   },
@@ -282,6 +283,10 @@ export const en: Translations = {
         text: "Your PDFs and photos are read on your device and are never sent anywhere. The model that reads them ships inside the app.",
       },
       {
+        title: "Reading measurements",
+        text: "The duration and outcome of your latest readings stay on your device. You can turn them off, or email them to us, from “Improve reading”.",
+      },
+      {
         title: "Encrypted database",
         text: "Your local database is encrypted with SQLCipher. Your data stays protected even if someone gets access to your device's files.",
       },
@@ -295,6 +300,51 @@ export const en: Translations = {
     openInBrowser: "Open in browser",
     disclaimer:
       "This app is not a medical device. The information is provided for guidance only.",
+  },
+  contribute: {
+    subtitle: "Help us improve the model",
+    sections: [
+      {
+        title: "Why contribute?",
+        text: "The model reads your documents directly on your device. Its speed varies from one device to another: your measurements help us improve it where it is slow or fails.",
+      },
+      {
+        title: "What you share",
+        text: "Your device model and memory, the system and app versions, and for your latest readings: the outcome, the number of pages and words, and the durations. Not your documents, your results or your profile.",
+      },
+      {
+        title: "How it works",
+        text: "The app prepares an email that you can review and edit. Nothing leaves your device until you send it yourself. We will see your email address, as with any message. Do not attach your lab reports.",
+      },
+    ],
+    keepStats: "Keep reading measurements",
+    keepStatsHint:
+      "On this device only. Turning this off deletes the measurements already kept.",
+    preview: "Email content",
+    openDraft: "Prepare the email",
+    empty:
+      "No measurements yet. They will appear after your first document reading.",
+    noMailTitle: "No email app",
+    noMailText: (email) =>
+      `You can copy the content shown and send it to ${email}.`,
+    emailSubject: "Héméa: reading measurements",
+    emailIntro: "Hello, here are the reading measurements from my device.",
+    device: "Device:",
+    memory: (gigabytes) => `${gigabytes} GB`,
+    system: "System:",
+    app: "App version:",
+    model: "Model version:",
+    reading: (index) => `Reading ${index}:`,
+    size: (pages, words) => `pages: ${pages ?? "–"}, words: ${words ?? "–"}`,
+    text: "text reading:",
+    loading: "model loading:",
+    analysis: "analysis:",
+    outcomes: {
+      completed: "completed",
+      interrupted: "interrupted",
+      textFailed: "text reading failed",
+      modelFailed: "model failed",
+    },
   },
   sync: {
     subtitle: "Between devices on the same network",

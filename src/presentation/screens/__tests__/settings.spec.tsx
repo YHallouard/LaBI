@@ -27,6 +27,7 @@ describe("settings", () => {
     [en.settings.sync, "/settings/sync"],
     [en.settings.database, "/settings/database"],
     [en.settings.privacy, "/settings/privacy"],
+    [en.settings.contribute, "/settings/contribute"],
     [en.settings.help, "/settings/help"],
     [en.settings.about, "/settings/about"],
   ])("opens %s", async (title, route) => {

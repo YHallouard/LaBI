@@ -69,6 +69,11 @@ export function SettingsScreen() {
             onPress={() => router.push("/settings/privacy")}
           />
           <ListRow
+            icon="sparkles-outline"
+            title={t.settings.contribute}
+            onPress={() => router.push("/settings/contribute")}
+          />
+          <ListRow
             icon="help-circle-outline"
             title={t.settings.help}
             onPress={() => router.push("/settings/help")}

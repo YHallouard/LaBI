@@ -48,6 +48,10 @@ export class OrtWordPassEngine implements OnePassEngine {
     private readonly runtime: () => OrtRuntime = loadOrt
   ) {}
 
+  async prepare(): Promise<void> {
+    await this.load();
+  }
+
   async readPage(
     page: PageWords,
     pageIndex: number
