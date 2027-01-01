@@ -175,8 +175,7 @@ export class SQLiteDatabaseStorage implements DatabaseStoragePort {
       await this.logDatabaseExistenceStatus();
 
       const db = await this.openAndConfigureDatabase();
-      await this.setupDatabaseStructure(db);
-
+      this.resetRetryCount();
       this.dbInstance = db;
       return db;
     } catch (error) {
@@ -238,7 +237,7 @@ export class SQLiteDatabaseStorage implements DatabaseStoragePort {
       throw error;
     }
 
-    return this.retryDatabaseInitializationAfterCleanup();
+    return this.retryDatabaseInitialization();
   }
 
   private hasExceededMaxRetries(): boolean {
@@ -255,14 +254,17 @@ export class SQLiteDatabaseStorage implements DatabaseStoragePort {
     Alert.alert("Database Error", `Failed to initialize database: ${message}`);
   }
 
-  private async retryDatabaseInitializationAfterCleanup(): Promise<Database> {
+  /**
+   * Ne supprime jamais la base : une erreur passagère effacerait les analyses.
+   * N'appelle pas initializeDatabase, qui attendrait la tentative en cours.
+   */
+  private async retryDatabaseInitialization(): Promise<Database> {
     this.logRetryAttempt();
     this.incrementRetryCount();
 
     await this.waitBeforeRetry();
-    await this.cleanupDatabaseBeforeRetry();
 
-    return this.initializeDatabase();
+    return this.createFreshDatabaseConnection();
   }
 
   private logRetryAttempt(): void {
@@ -281,38 +283,22 @@ export class SQLiteDatabaseStorage implements DatabaseStoragePort {
     await this.waitWithTimeout(1000);
   }
 
-  private async cleanupDatabaseBeforeRetry(): Promise<void> {
-    try {
-      await this.deleteDatabase();
-    } catch (cleanupError) {
-      console.warn("Error cleaning up before retry:", cleanupError);
-    }
-  }
-
   private async waitWithTimeout(ms: number): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private async openAndConfigureDatabase(): Promise<Database> {
-    const db = await this.openDatabaseFile();
-    await this.setSQLCipherEncryptionKey(db);
-    await this.configurePerformancePragmas(db);
-    await this.verifyEncryptionIsWorking(db);
-    return db;
-  }
-
-  private async openDatabaseFile(): Promise<Database> {
+    const db = await SQLite.openDatabaseAsync(this.dbName);
     try {
-      return await SQLite.openDatabaseAsync(this.dbName);
+      await this.setSQLCipherEncryptionKey(db);
+      await this.configurePerformancePragmas(db);
+      await this.verifyEncryptionIsWorking(db);
+      await this.setupDatabaseStructure(db);
+      return db;
     } catch (error) {
-      this.handleDatabaseOpenError(error);
+      await db.closeAsync().catch(() => undefined);
       throw error;
     }
-  }
-
-  private handleDatabaseOpenError(error: unknown): void {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    Alert.alert("Database Error", `Failed to open database: ${message}`);
   }
 
   private async setSQLCipherEncryptionKey(db: Database): Promise<void> {
@@ -332,7 +318,6 @@ export class SQLiteDatabaseStorage implements DatabaseStoragePort {
     } catch (error) {
       const errorMessage =
         "Database encryption failed: Invalid encryption key or database corruption";
-      Alert.alert("Encryption Error", errorMessage);
       console.error("Encryption Error:", error);
       throw new Error(errorMessage);
     }

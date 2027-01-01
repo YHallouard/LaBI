@@ -24,6 +24,8 @@ module.exports = {
     '^expo-file-system/legacy$': 'expo-file-system',
     // Reanimated 4.7 appelle du code natif au chargement : sa version web s'en passe.
     '^\\./initializers$': '<rootDir>/node_modules/react-native-reanimated/src/initializers.ts',
+    '^react-native-zeroconf$': '<rootDir>/__mocks__/react-native-zeroconf.ts',
+    '^react-native-tcp-socket$': '<rootDir>/__mocks__/react-native-tcp-socket.ts',
     '^expo-glass-effect$': '<rootDir>/__mocks__/expo-glass-effect.ts'
   }
 }; 

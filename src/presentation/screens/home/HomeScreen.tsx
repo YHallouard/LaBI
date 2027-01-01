@@ -1,672 +1,240 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
+  Pressable,
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
-  Dimensions,
-  ScaledSize,
-  RefreshControl,
 } from "react-native";
-import Animated, {
-  useSharedValue,
-  useAnimatedScrollHandler,
-  useAnimatedReaction,
-  runOnJS,
-} from "react-native-reanimated";
-import { useFocusEffect } from "@react-navigation/native";
-import { StackNavigationProp } from "@react-navigation/stack";
-import { HomeStackParamList } from "../../../types/navigation";
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { colorPalette, glass } from "../../../config/themes";
-import { HemeaLogo } from "../../components/HemeaLogo";
-import { PinnedItemsModal } from "../../components/PinnedItemsModal";
-import {
-  GetAnalysesUseCase,
-  GetLabTestDataUseCase,
-  DataPoint,
-} from "../../../domain/usecases/GetAnalysesUseCase";
-import { CalculateStatisticsUseCase } from "../../../domain/usecases/CalculateStatisticsUseCase";
-import { GetReferenceRangeUseCase } from "../../../domain/usecases/GetReferenceRangeUseCase";
-import { BiologicalAnalysis } from "../../../domain/entities/BiologicalAnalysis";
-import { ChartItem } from "../charts/ChartScreen";
-import { LAB_VALUE_UNITS } from "../../../config/LabConfig";
-import { GetPinnedMetricsUseCase } from "../../../domain/usecases/GetPinnedMetricsUseCase";
-import { SavePinnedMetricsUseCase } from "../../../domain/usecases/SavePinnedMetricsUseCase";
-import {
-  CalculateHealthMagnitudeUseCase,
-  HealthMagnitudeDataPoint,
-} from "../../../domain/usecases/CalculateHealthMagnitudeUseCase";
-import HealthMagnitudeChart from "../../components/HealthMagnitudeChart";
-import { RetrieveUserProfileUseCase } from "../../../domain/usecases/RetrieveUserProfileUseCase";
-import { GetUserAgeUseCase } from "../../../domain/usecases/GetUserAgeUseCase";
-import { UserProfile } from "../../../domain/UserProfile";
-import AvatarImage from "../../components/AvatarImage";
 import { LinearGradient } from "expo-linear-gradient";
-import { ZoomInWrapper } from "../../components/ZoomInWrapper";
-import { useScrollAwareHeader } from "../../components/AppHeader";
-import { GlassSurface } from "../../components/glass/GlassSurface";
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { UserProfile } from "../../../domain/UserProfile";
+import type { HealthMagnitudeDataPoint } from "../../../domain/usecases/CalculateHealthMagnitudeUseCase";
+import {
+  Banner,
+  colors,
+  GlassCard,
+  PrimaryButton,
+  radii,
+  spacing,
+  typography,
+} from "../../../design-system";
+import { EmptyState } from "../../components/EmptyState";
+import { useUseCases } from "../../contexts/UseCasesContext";
+import { buildCategories, useMarkerCharts } from "../../hooks/useMarkerCharts";
 import { useLanguage } from "../../i18n";
+import {
+  hasSystemTabBar,
+  tabInsetAdjustment,
+  useTabInsets,
+} from "../../navigation/tabs";
+import { BalanceCard } from "./BalanceCard";
+import { PinnedChartCard } from "./PinnedChartCard";
+import { CompactBar, ProfileHero } from "./ProfileHero";
 
-type HomeScreenProps = {
-  navigation: StackNavigationProp<HomeStackParamList, "HomeScreen">;
-  getAnalysesUseCase: GetAnalysesUseCase;
-  getLabTestDataUseCase: GetLabTestDataUseCase;
-  calculateStatisticsUseCase: CalculateStatisticsUseCase;
-  getReferenceRangeUseCase: GetReferenceRangeUseCase;
-  getPinnedMetricsUseCase: GetPinnedMetricsUseCase;
-  savePinnedMetricsUseCase: SavePinnedMetricsUseCase;
-  calculateHealthMagnitudeUseCase: CalculateHealthMagnitudeUseCase;
-  retrieveUserProfileUseCase: RetrieveUserProfileUseCase;
-  getUserAgeUseCase: GetUserAgeUseCase;
-};
+const COMPACT_START = 50;
+const COMPACT_DISTANCE = 60;
+/** Dépasse en haut, pour le rebond d'iOS. */
+const GRADIENT_OVERFLOW = 200;
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({
-  navigation,
-  getAnalysesUseCase,
-  getLabTestDataUseCase,
-  calculateStatisticsUseCase,
-  getReferenceRangeUseCase,
-  getPinnedMetricsUseCase,
-  savePinnedMetricsUseCase,
-  calculateHealthMagnitudeUseCase,
-  retrieveUserProfileUseCase,
-  getUserAgeUseCase,
-}) => {
-  const { t } = useLanguage();
+function useHealthSummary() {
+  const { bundle } = useUseCases();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [magnitudes, setMagnitudes] = useState<HealthMagnitudeDataPoint[]>([]);
 
-  const scrollY = useSharedValue(0);
-  const [screenWidth, setScreenWidth] = useState(
-    Dimensions.get("window").width
-  );
-  const [isModalVisible, setModalVisible] = useState(false);
-  const [pinnedItems, setPinnedItems] = useState<string[]>([]);
-  const [analyses, setAnalyses] = useState<BiologicalAnalysis[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [healthMagnitudeData, setHealthMagnitudeData] = useState<
-    HealthMagnitudeDataPoint[]
-  >([]);
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [userAge, setUserAge] = useState<number | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [hasAnimated, setHasAnimated] = useState(false);
-  const [contentHeight, setContentHeight] = useState(
-    Dimensions.get("window").height
-  );
-  const [isHeaderVisible, setIsHeaderVisible] = useState(false);
-
-  const isLargeScreen = screenWidth >= 1000;
-  const largeHeaderHeight = isLargeScreen ? 220 : 100;
-  const smallHeaderAppearsAt = largeHeaderHeight - 40;
-
-  const { headerOpacityStyle, largeHeaderOpacityStyle, headerVisible } =
-    useScrollAwareHeader(scrollY, smallHeaderAppearsAt);
-
-  useAnimatedReaction(
-    () => headerVisible.value,
-    (visible) => {
-      runOnJS(setIsHeaderVisible)(visible);
-    }
-  );
-
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    scrollY.value = event.contentOffset.y;
-  });
-
-  const navigateToSettings = useCallback(() => {
-    navigation.navigate("SettingsScreen");
-  }, [navigation]);
-
-  // Set up scroll-aware header once at focus
   useFocusEffect(
     useCallback(() => {
-      navigation.setOptions({
-        headerTransparent: true,
-        headerTitleAlign: "center",
-        headerBackground: () => (
-          <Animated.View style={[StyleSheet.absoluteFill, headerOpacityStyle]}>
-            {isHeaderVisible && (
-              <GlassSurface
-                intensity={glass.blur.chrome}
-                tint="systemChromeMaterial"
-                radius={0}
-                overlayColor={glass.overlay.light}
-                style={StyleSheet.absoluteFill}
-              />
-            )}
-          </Animated.View>
-        ),
-        headerTitle: () => (
-          <Animated.View style={headerOpacityStyle}>
-            <HemeaLogo />
-          </Animated.View>
-        ),
-        headerRight: () => (
-          <Animated.View style={[headerOpacityStyle, { marginRight: 15 }]}>
-            <TouchableOpacity onPress={navigateToSettings}>
-              <Ionicons
-                name="settings-outline"
-                size={24}
-                color={colorPalette.primary.main}
-              />
-            </TouchableOpacity>
-          </Animated.View>
-        ),
-      });
-    }, [navigation, headerOpacityStyle, navigateToSettings, isHeaderVisible])
+      if (!bundle) return;
+      let isCurrent = true;
+      Promise.all([
+        bundle.retrieveUserProfileUseCase.execute(),
+        bundle.calculateHealthMagnitudeUseCase.execute(),
+      ])
+        .then(([nextProfile, nextMagnitudes]) => {
+          if (!isCurrent) return;
+          setProfile(nextProfile);
+          setMagnitudes(nextMagnitudes);
+        })
+        .catch((error) => console.error("Failed to load the summary", error));
+      return () => {
+        isCurrent = false;
+      };
+    }, [bundle])
   );
 
-  const loadPinnedItems = useCallback(async () => {
-    try {
-      const items = await getPinnedMetricsUseCase.execute();
-      if (items.length > 0) {
-        setPinnedItems(items);
-      } else {
-        setPinnedItems(["Hémoglobine", "Leucocytes", "Plaquettes"]);
-      }
-    } catch {
-      setPinnedItems(["Hémoglobine", "Leucocytes", "Plaquettes"]);
-    }
-  }, [getPinnedMetricsUseCase]);
+  const age =
+    bundle && profile ? bundle.getUserAgeUseCase.execute(profile) : null;
+  return { profile, magnitudes, age };
+}
 
-  const loadAnalyses = useCallback(async () => {
-    try {
-      const result = await getAnalysesUseCase.execute("asc");
-      setAnalyses(result);
-    } catch (err) {
-      console.error("Failed to load analyses on home screen", err);
-    }
-  }, [getAnalysesUseCase]);
+export function HomeScreen() {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const safeArea = useSafeAreaInsets();
+  const insets = useTabInsets();
+  const { data, pinned, togglePin, error } = useMarkerCharts();
+  const { profile, magnitudes, age } = useHealthSummary();
 
-  const loadHealthMagnitude = useCallback(async () => {
-    try {
-      const data = await calculateHealthMagnitudeUseCase.execute();
-      setHealthMagnitudeData(data);
-    } catch (error) {
-      console.error("Failed to calculate health magnitude:", error);
-    }
-  }, [calculateHealthMagnitudeUseCase]);
-
-  const loadUserProfile = useCallback(async () => {
-    try {
-      const profile = await retrieveUserProfileUseCase.execute();
-      setUserProfile(profile);
-      if (profile) {
-        const age = getUserAgeUseCase.execute(profile);
-        setUserAge(age);
-      }
-    } catch (error) {
-      console.error("Failed to load user profile:", error);
-    }
-  }, [retrieveUserProfileUseCase, getUserAgeUseCase]);
-
-  const loadAllData = useCallback(async () => {
-    await Promise.all([
-      loadPinnedItems(),
-      loadAnalyses(),
-      loadHealthMagnitude(),
-      loadUserProfile(),
-    ]);
-  }, [loadPinnedItems, loadAnalyses, loadHealthMagnitude, loadUserProfile]);
-
-  useEffect(() => {
-    const initialLoad = async () => {
-      setLoading(true);
-      await loadAllData();
-      setLoading(false);
-      if (!hasAnimated) {
-        setHasAnimated(true);
-      }
-    };
-    initialLoad();
-  }, [loadAllData, hasAnimated]);
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await loadAllData();
-    setRefreshing(false);
-  }, [loadAllData]);
-
-  const navigateToAllAnalyses = () => {
-    navigation.navigate("AllAnalysesScreen");
-  };
-
-  const getFilteredDataForLabKey = useCallback(
-    (labKey: string): DataPoint[] => {
-      if (analyses.length === 0) return [];
-      const allData = getLabTestDataUseCase.execute(analyses, labKey);
-      const cutoffDate = new Date();
-      cutoffDate.setFullYear(cutoffDate.getFullYear() - 3);
-      return allData.filter((point) => point.timestamp >= cutoffDate.getTime());
+  // Avec la barre d'Apple, le défilement part de la hauteur de l'encoche.
+  const startOffset = hasSystemTabBar ? -safeArea.top : 0;
+  const compactProgress = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler(
+    (event) => {
+      const scrolled = event.contentOffset.y - startOffset - COMPACT_START;
+      compactProgress.value = Math.min(
+        1,
+        Math.max(0, scrolled / COMPACT_DISTANCE)
+      );
     },
-    [analyses, getLabTestDataUseCase]
+    [startOffset]
   );
 
-  const formatDate = useCallback((date: Date): string => {
-    return `${date.getDate()}/${date.getMonth() + 1}/${date
-      .getFullYear()
-      .toString()
-      .slice(2)}`;
-  }, []);
+  const pinnedSeries = useMemo(() => {
+    if (!data) return [];
+    const series = buildCategories(data, "Tout", (key) =>
+      pinned.includes(key)
+    ).flatMap((category) => category.data);
+    return series.sort((a, b) => pinned.indexOf(a.key) - pinned.indexOf(b.key));
+  }, [data, pinned]);
 
-  const chartDimensions = useMemo(() => {
-    const isLarge = screenWidth >= 1000;
-    const availableWidth = screenWidth - (isLarge ? 40 : 32);
-    const baseWidth = isLarge
-      ? Math.min((availableWidth - 40) / 2, 500)
-      : availableWidth;
-    return {
-      width: baseWidth,
-      height: 200,
-      paddingTop: 20,
-      paddingRight: 20,
-      paddingBottom: 40,
-      paddingLeft: 40,
-    };
-  }, [screenWidth]);
+  const openSettings = () => router.push("/settings");
+  const count = data?.analyses.length ?? 0;
 
-  useEffect(() => {
-    const onChange = ({ window }: { window: ScaledSize }) => {
-      setScreenWidth(window.width);
-    };
-    const subscription = Dimensions.addEventListener("change", onChange);
-    return () => subscription.remove();
-  }, []);
-
-  const handleSavePinnedItems = async (newPinnedItems: string[]) => {
-    try {
-      await savePinnedMetricsUseCase.execute(newPinnedItems);
-      setPinnedItems(newPinnedItems);
-    } catch (error) {
-      console.error("Failed to save pinned items:", error);
-    } finally {
-      setModalVisible(false);
+  const renderContent = () => {
+    if (error) return <Banner kind="error">{error}</Banner>;
+    if (!data) return <ActivityIndicator color={colors.primary} />;
+    if (count === 0) {
+      return (
+        <EmptyState title={t.home.noAnalysis} hint={t.home.noAnalysisHint}>
+          <PrimaryButton onPress={() => router.push("/upload")}>
+            {t.home.importReport}
+          </PrimaryButton>
+        </EmptyState>
+      );
     }
+    return (
+      <>
+        <BalanceCard data={magnitudes} />
+        <Pressable
+          onPress={() => router.push("/analyses")}
+          accessibilityRole="button"
+        >
+          <GlassCard style={styles.allAnalyses}>
+            <View style={styles.icon}>
+              <Ionicons
+                name="document-text-outline"
+                size={18}
+                color={colors.primary}
+              />
+            </View>
+            <View style={styles.allAnalysesText}>
+              <Text style={typography.lead}>{t.home.allAnalyses}</Text>
+              <Text style={typography.small}>{t.home.imported(count)}</Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={colors.textBody}
+            />
+          </GlassCard>
+        </Pressable>
+        <Text style={typography.label}>{t.home.pinned}</Text>
+        {pinnedSeries.length === 0 ? (
+          <EmptyState hint={t.home.noPinned}>
+            <PrimaryButton
+              size="sm"
+              variant="ghost"
+              onPress={() => router.push("/charts")}
+            >
+              {t.home.browseCharts}
+            </PrimaryButton>
+          </EmptyState>
+        ) : (
+          pinnedSeries.map((series) => (
+            <PinnedChartCard
+              key={series.key}
+              series={series}
+              onUnpin={togglePin}
+            />
+          ))
+        )}
+      </>
+    );
   };
-
-  const fixedGradientHeight = 600;
 
   return (
-    <LinearGradient
-      colors={[
-        colorPalette.primary.main,
-        colorPalette.primary.main,
-        colorPalette.neutral.background,
-        colorPalette.neutral.background,
-      ]}
-      locations={[0, 0.4, 0.55, 0.6]}
-      style={styles.layout}
-    >
+    <View style={styles.root}>
       <Animated.ScrollView
-        onScroll={scrollHandler}
+        onScroll={onScroll}
         scrollEventThrottle={16}
+        contentInsetAdjustmentBehavior={tabInsetAdjustment}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1 }}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + spacing[3],
+            paddingBottom: insets.bottom,
+          },
+        ]}
       >
         <LinearGradient
-          colors={[colorPalette.primary.main, colorPalette.neutral.background]}
-          locations={[0, fixedGradientHeight / contentHeight]}
+          pointerEvents="none"
+          colors={[
+            "rgba(44,123,229,0.72)",
+            "rgba(44,123,229,0.60)",
+            "rgba(44,123,229,0.28)",
+            "rgba(44,123,229,0.10)",
+            "rgba(248,249,250,0)",
+          ]}
+          locations={[0, 0.3, 0.55, 0.75, 1]}
           style={styles.gradient}
-          onLayout={(event) => {
-            const { height } = event.nativeEvent.layout;
-            setContentHeight(height);
-          }}
-        >
-          <Animated.View
-            style={[
-              styles.largeHeader,
-              { height: largeHeaderHeight },
-              largeHeaderOpacityStyle,
-            ]}
-          >
-            <HemeaLogo size={isLargeScreen ? "xxlarge" : "xlarge"} />
-            <TouchableOpacity onPress={navigateToSettings}>
-              <Ionicons
-                name="settings-outline"
-                size={28}
-                color={colorPalette.primary.light}
-              />
-            </TouchableOpacity>
-          </Animated.View>
-          <View style={styles.container}>
-            {loading ? (
-              <View>
-                <View style={styles.skeletonProfileRow} />
-                <View style={styles.skeletonBlockLarge} />
-                <View style={styles.skeletonRow} />
-                <View style={styles.skeletonChart} />
-                <View style={styles.skeletonRow} />
-                <View style={styles.skeletonChart} />
-              </View>
-            ) : (
-              <ZoomInWrapper duration={600} delay={0}>
-                {userProfile ? (
-                  <View style={styles.profileSection}>
-                    <AvatarImage
-                      profileImage={userProfile.profileImage}
-                      firstName={userProfile.firstName}
-                      lastName={userProfile.lastName}
-                      style={styles.avatar}
-                    />
-                    <View style={styles.profileInfo}>
-                      <Text style={styles.profileName}>
-                        {userProfile.firstName} {userProfile.lastName}
-                      </Text>
-                      <Text style={styles.profileDetails}>
-                        {t.home.age(userAge)}
-                      </Text>
-                      <Text style={styles.profileDetails}>
-                        {t.home.analysisCount(analyses.length)}
-                      </Text>
-                    </View>
-                  </View>
-                ) : null}
-                <Text style={styles.SectionTitle}>{t.home.indexTitle}</Text>
-                {healthMagnitudeData.length > 1 && (
-                  <View style={styles.healthMagnitudeContainer}>
-                    <HealthMagnitudeChart
-                      data={healthMagnitudeData}
-                      chartDimensions={chartDimensions}
-                    />
-                  </View>
-                )}
-                <Text style={styles.textBubble}>
-                  {t.home.indexBefore}
-                  <Text style={{ fontWeight: "bold" }}>
-                    {" "}
-                    {t.home.indexThreshold}{" "}
-                  </Text>
-                  {t.home.indexAfter}
-                </Text>
-
-                <TouchableOpacity
-                  onPress={navigateToAllAnalyses}
-                  style={styles.allAnalysesDataButton}
-                >
-                  <View style={styles.iconContainer}>
-                    <Ionicons
-                      name="document"
-                      size={28}
-                      color={colorPalette.secondary.main}
-                    />
-                  </View>
-                  <Text style={styles.allAnalysesDataButtonText}>
-                    {t.home.showAll}
-                  </Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={24}
-                    color={colorPalette.neutral.white}
-                  />
-                </TouchableOpacity>
-
-                <View style={styles.pinnedSection}>
-                  <Text style={styles.pinnedSectionTitle}>{t.home.pinned}</Text>
-                  <TouchableOpacity onPress={() => setModalVisible(true)}>
-                    <Text style={styles.editButtonText}>{t.common.edit}</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {(() => {
-                  const chartComponents = pinnedItems
-                    .map((item) => {
-                      const chartData = getFilteredDataForLabKey(item);
-                      if (chartData.length < 2) return null;
-                      return (
-                        <View key={item} style={styles.pinnedItem}>
-                          <ChartItem
-                            labKey={item}
-                            data={chartData}
-                            unit={LAB_VALUE_UNITS[item] || ""}
-                            getReferenceRangeUseCase={getReferenceRangeUseCase}
-                            calculateStatisticsUseCase={
-                              calculateStatisticsUseCase
-                            }
-                            chartDimensions={chartDimensions}
-                            formatDate={formatDate}
-                            showStats={false}
-                            showInfoButton={false}
-                          />
-                        </View>
-                      );
-                    })
-                    .filter(Boolean);
-
-                  if (chartComponents.length > 0) return chartComponents;
-
-                  if (pinnedItems.length > 0) {
-                    return (
-                      <View style={styles.emptyStateContainer}>
-                        <Ionicons
-                          name="stats-chart-outline"
-                          size={48}
-                          color={colorPalette.neutral.light}
-                        />
-                        <Text style={styles.emptyStateText}>
-                          {t.home.noRecentData}
-                        </Text>
-                        <Text style={styles.emptyStateSubText}>
-                          {t.home.noRecentDataHint}
-                        </Text>
-                      </View>
-                    );
-                  }
-
-                  return (
-                    <View style={styles.emptyStateContainer}>
-                      <Ionicons
-                        name="pin-outline"
-                        size={48}
-                        color={colorPalette.neutral.light}
-                      />
-                      <Text style={styles.emptyStateText}>
-                        {t.home.noPinned}
-                      </Text>
-                      <Text style={styles.emptyStateSubText}>
-                        {t.home.noPinnedHint}
-                      </Text>
-                    </View>
-                  );
-                })()}
-              </ZoomInWrapper>
-            )}
-          </View>
-        </LinearGradient>
-        <View style={styles.bottonSpacer} />
+        />
+        <ProfileHero
+          profile={profile}
+          age={age}
+          analysesCount={count}
+          onOpenSettings={openSettings}
+        />
+        {renderContent()}
       </Animated.ScrollView>
-      <PinnedItemsModal
-        isVisible={isModalVisible}
-        onClose={() => setModalVisible(false)}
-        pinnedItems={pinnedItems}
-        onSave={handleSavePinnedItems}
+      <CompactBar
+        progress={compactProgress}
+        profile={profile}
+        onOpenSettings={openSettings}
       />
-    </LinearGradient>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  layout: { flex: 1 },
-  gradient: { flex: 1 },
-  container: {
-    flex: 1,
-    paddingHorizontal: 20,
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: spacing[4], gap: spacing[4] },
+  gradient: {
+    position: "absolute",
+    top: -GRADIENT_OVERFLOW,
+    left: 0,
+    right: 0,
+    height: 580 + GRADIENT_OVERFLOW,
   },
-  largeHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingBottom: 20,
-    paddingHorizontal: 20,
-    marginBlockStart: 80,
-  },
-  allAnalysesDataButton: {
-    backgroundColor: colorPalette.secondary.main,
-    borderRadius: 15,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
+  allAnalyses: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-    marginVertical: 2,
+    gap: spacing[3],
+    padding: spacing[4],
   },
-  iconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: "white",
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colorPalette.neutral.lighter,
-    marginRight: 15,
-    paddingLeft: 2,
-    paddingTop: 2,
-  },
-  allAnalysesDataButtonText: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: "600",
-    color: colorPalette.neutral.white,
-  },
-  pinnedSection: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 30,
-    marginBottom: 10,
-    paddingHorizontal: 5,
-  },
-  pinnedSectionTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colorPalette.neutral.dark,
-    marginBottom: 10,
-    paddingHorizontal: 5,
-  },
-  editButtonText: {
-    fontSize: 16,
-    color: colorPalette.primary.main,
-    fontWeight: "600",
-  },
-  pinnedItem: { marginBottom: 16 },
-  emptyStateContainer: {
-    marginTop: 20,
+  icon: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.lg,
+    backgroundColor: colors.bgBlue,
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
-    backgroundColor: colorPalette.neutral.white,
-    borderRadius: 15,
   },
-  emptyStateText: {
-    marginTop: 16,
-    fontSize: 18,
-    fontWeight: "600",
-    color: colorPalette.neutral.dark,
-    textAlign: "center",
-  },
-  emptyStateSubText: {
-    marginTop: 8,
-    fontSize: 14,
-    color: colorPalette.neutral.light,
-    textAlign: "center",
-  },
-  bottonSpacer: {
-    height: 90,
-    backgroundColor: colorPalette.neutral.background,
-  },
-  healthMagnitudeContainer: {
-    marginTop: 5,
-    marginBottom: 10,
-    padding: 10,
-    backgroundColor: colorPalette.neutral.white,
-    borderRadius: 15,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  profileSection: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 15,
-    backgroundColor: "transparent",
-    elevation: 3,
-    marginBottom: 30,
-  },
-  avatar: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    marginRight: 15,
-  },
-  profileInfo: { flex: 1 },
-  profileName: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: colorPalette.neutral.white,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  profileDetails: {
-    fontSize: 16,
-    color: colorPalette.neutral.white,
-    marginTop: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  skeletonProfileRow: {
-    height: 120,
-    borderRadius: 15,
-    backgroundColor: colorPalette.neutral.white,
-    marginBottom: 20,
-    opacity: 0.6,
-  },
-  skeletonBlockLarge: {
-    height: 60,
-    borderRadius: 12,
-    backgroundColor: colorPalette.neutral.white,
-    marginBottom: 16,
-    opacity: 0.6,
-  },
-  skeletonRow: {
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colorPalette.neutral.white,
-    marginVertical: 8,
-    opacity: 0.6,
-  },
-  skeletonChart: {
-    height: 200,
-    borderRadius: 15,
-    backgroundColor: colorPalette.neutral.white,
-    marginVertical: 10,
-    opacity: 0.6,
-  },
-  SectionTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colorPalette.neutral.dark,
-    marginBottom: 10,
-    paddingHorizontal: 5,
-  },
-  textBubble: {
-    paddingHorizontal: 5,
-    fontSize: 12,
-    fontStyle: "italic",
-    color: colorPalette.neutral.dark,
-    paddingBottom: 20,
-  },
+  allAnalysesText: { flex: 1 },
 });

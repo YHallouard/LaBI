@@ -171,13 +171,13 @@ describe("SyncDevicesUseCase", () => {
 
       expect(progressEvents.length).toBeGreaterThan(0);
       expect(progressEvents[0].status).toBe(SyncStatus.IDLE);
-      expect(progressEvents[0].message).toContain("Ready to connect");
+      expect(progressEvents[0].message).toContain("Waiting for receiver");
     });
 
-    it("should handle sender advertising failure", async () => {
+    it("should handle advertising failure in startListening", async () => {
       mockSyncingService._setShouldFailAdvertising(true);
 
-      await expect(syncDevicesUseCase.startAsSender()).rejects.toThrow(
+      await expect(syncDevicesUseCase.startListening()).rejects.toThrow(
         "Advertising failed"
       );
     });
@@ -297,15 +297,7 @@ describe("SyncDevicesUseCase", () => {
 
       expect(progressEvents.length).toBeGreaterThan(0);
       expect(progressEvents[0].status).toBe(SyncStatus.SCANNING);
-      expect(progressEvents[0].message).toContain("Scanning for devices");
-    });
-
-    it("should handle receiver scanning failure", async () => {
-      mockSyncingService._setShouldFailScanning(true);
-
-      await expect(syncDevicesUseCase.startAsReceiver()).rejects.toThrow(
-        "Scanning failed"
-      );
+      expect(progressEvents[0].message).toContain("Scanning for sender");
     });
 
     it("should start sync as receiver successfully", async () => {
@@ -361,6 +353,39 @@ describe("SyncDevicesUseCase", () => {
       expect(
         progressEvents.some((p) => p.status === SyncStatus.TRANSFERRING)
       ).toBe(true);
+    });
+
+    it("should ignore data after a failed connection", async () => {
+      await syncDevicesUseCase.initialize();
+      await syncDevicesUseCase.startAsReceiver();
+      mockSyncingService._setShouldFailConnect(true);
+      await syncDevicesUseCase.connectToDevice("device1");
+      const resetDatabase = { execute: jest.fn() };
+      (syncDevicesUseCase as any).resetDatabaseUseCase = resetDatabase;
+
+      mockSyncingService._simulateAutoDataReception({
+        biological_analyses: [],
+        user_profile: [],
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(resetDatabase.execute).not.toHaveBeenCalled();
+    });
+
+    it("should ignore data once this device is no longer the receiver", async () => {
+      await syncDevicesUseCase.initialize();
+      await syncDevicesUseCase.startAsReceiver();
+      await syncDevicesUseCase.startAsSender();
+      const resetDatabase = { execute: jest.fn() };
+      (syncDevicesUseCase as any).resetDatabaseUseCase = resetDatabase;
+
+      mockSyncingService._simulateAutoDataReception({
+        biological_analyses: [],
+        user_profile: [],
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(resetDatabase.execute).not.toHaveBeenCalled();
     });
 
     it("should handle auto data reception error", async () => {
@@ -438,7 +463,7 @@ describe("SyncDevicesUseCase", () => {
 
       expect(progressEvents.length).toBeGreaterThan(0);
       expect(progressEvents[0].status).toBe(SyncStatus.CONNECTED);
-      expect(progressEvents[0].message).toContain("ready to send data");
+      expect(progressEvents[0].message).toContain("Receiver connected");
     });
 
     it("should update progress on disconnection", async () => {
@@ -626,6 +651,64 @@ describe("SyncDevicesUseCase", () => {
       ).resolves.not.toThrow();
     });
 
+    describe("with analyses already on this device", () => {
+      const localAnalysis = { id: "local", date: new Date(2025, 0, 1) };
+      const row = { id: "remote", date: "2026-01-01" };
+      const localIds = async () =>
+        (await mockBiologicalAnalysisRepository.getAll()).map(({ id }) => id);
+
+      beforeEach(async () => {
+        await mockBiologicalAnalysisRepository.save(localAnalysis);
+        // Comme la vraie remise à zéro : tout disparaît.
+        (syncDevicesUseCase as any).resetDatabaseUseCase = {
+          execute: async () => {
+            for (const id of await localIds()) {
+              await mockBiologicalAnalysisRepository.deleteById(id);
+            }
+          },
+        };
+      });
+
+      it.each([
+        ["null", null],
+        ["an empty object", {}],
+        ["an undated analysis", { biological_analyses: [{ id: "x" }] }],
+        [
+          "a broken profile",
+          { biological_analyses: [row], user_profile: [{}] },
+        ],
+        ["no analyses", { biological_analyses: [], user_profile: [] }],
+      ])("keeps them when receiving %s", async (_case, data) => {
+        await expect(
+          syncDevicesUseCase["performDataImport"](data)
+        ).rejects.toThrow();
+        expect(await localIds()).toEqual(["local"]);
+      });
+
+      it("restores them when the import fails halfway", async () => {
+        const save = mockBiologicalAnalysisRepository.save.bind(
+          mockBiologicalAnalysisRepository
+        );
+        mockBiologicalAnalysisRepository.save = async (analysis) => {
+          if (analysis.id === "bad") throw new Error("disk full");
+          return save(analysis);
+        };
+        await expect(
+          syncDevicesUseCase["performDataImport"]({
+            biological_analyses: [row, { ...row, id: "bad" }],
+          })
+        ).rejects.toThrow("disk full");
+        expect(await localIds()).toEqual(["local"]);
+      });
+
+      it("replaces them with the received ones", async () => {
+        await syncDevicesUseCase["performDataImport"]({
+          biological_analyses: [row],
+        });
+        expect(await localIds()).toEqual(["remote"]);
+      });
+    });
+
     it("should handle null data import", async () => {
       await syncDevicesUseCase.initialize();
       await syncDevicesUseCase.startAsReceiver();
@@ -788,6 +871,21 @@ describe("SyncDevicesUseCase", () => {
 
       // Restore original method
       mockSyncingService.stopAdvertising = originalStopAdvertising;
+    });
+
+    it("should not cut a session started right after the previous one", async () => {
+      global.setTimeout = originalSetTimeout;
+      jest.useFakeTimers();
+      try {
+        const disconnect = jest.spyOn(mockSyncingService, "disconnect");
+        await syncDevicesUseCase["performPostSyncCleanup"]();
+        await syncDevicesUseCase.startAsReceiver();
+        expect(disconnect).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(5000);
+        expect(disconnect).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("should handle post-sync cleanup for receiver", async () => {

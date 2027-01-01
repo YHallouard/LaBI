@@ -1,8 +1,15 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { colorPalette } from "../../../config/themes";
-import { ScreenLayout } from "../../components/ScreenLayout";
+import {
+  colors,
+  ListSection,
+  ModalGrabber,
+  ScreenHeader,
+  spacing,
+  typography,
+} from "../../../design-system";
 import {
   Language,
   LANGUAGE_NAMES,
@@ -10,9 +17,9 @@ import {
   useLanguage,
 } from "../../i18n";
 
-export const LanguageSettingsScreen: React.FC = () => {
+export function LanguageSettingsScreen() {
   const { t, preference, setPreference } = useLanguage();
-
+  const router = useRouter();
   const languages = Object.keys(LANGUAGE_NAMES) as Language[];
   const choices: { value: LanguagePreference; label: string }[] = [
     { value: "system", label: t.language.system },
@@ -20,13 +27,15 @@ export const LanguageSettingsScreen: React.FC = () => {
   ];
 
   return (
-    <ScreenLayout scrollable={true}>
-      <View style={styles.container}>
-        <View style={styles.choices}>
+    <View style={styles.root}>
+      <ModalGrabber />
+      <ScreenHeader title={t.settings.language} onBack={() => router.back()} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <ListSection title={t.settings.language}>
           {choices.map(({ value, label }, index) => {
             const isSelected = value === preference;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={value}
                 testID={`language-${value}`}
                 style={[styles.choice, index > 0 && styles.divider]}
@@ -34,52 +43,36 @@ export const LanguageSettingsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
               >
-                <Text style={styles.label}>{label}</Text>
+                <Text style={[typography.body, styles.label]}>{label}</Text>
                 {isSelected && (
-                  <Ionicons
-                    name="checkmark"
-                    size={22}
-                    color={colorPalette.primary.main}
-                  />
+                  <Ionicons name="checkmark" size={22} color={colors.primary} />
                 )}
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
-        </View>
-        <Text style={styles.description}>{t.language.description}</Text>
-      </View>
-    </ScreenLayout>
+        </ListSection>
+        <Text style={[typography.small, styles.description]}>
+          {t.language.description}
+        </Text>
+      </ScrollView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-  },
-  choices: {
-    backgroundColor: colorPalette.neutral.white,
-    borderRadius: 12,
-    overflow: "hidden",
-  },
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingTop: spacing[2] },
   choice: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: 52,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing[4],
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colorPalette.neutral.light,
+    borderTopColor: colors.border,
   },
-  label: {
-    fontSize: 16,
-    color: colorPalette.neutral.main,
-  },
-  description: {
-    fontSize: 13,
-    color: colorPalette.neutral.main,
-    marginTop: 12,
-    paddingHorizontal: 4,
-  },
+  label: { color: colors.textStrong },
+  description: { paddingHorizontal: spacing[5] },
 });

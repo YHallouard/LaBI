@@ -1,37 +1,36 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
-  ActivityIndicator,
-  Alert,
 } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import { StackNavigationProp } from "@react-navigation/stack";
-import { UploadStackParamList } from "../../../types/navigation";
-import {
-  AnalyzePdfUseCase,
-  PendingAnalysis,
-} from "../../../domain/usecases/AnalyzePdfUseCase";
-import { GetReferenceRangeUseCase } from "../../../domain/usecases/GetReferenceRangeUseCase";
-import { ScreenLayout } from "../../components/ScreenLayout";
-import { AnalysisEditModal } from "../../components/AnalysisEditModal";
+import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { PendingAnalysis } from "../../../domain/usecases/AnalyzePdfUseCase";
+import type { ModelSource } from "../../../ports/services/ModelSource";
 import {
-  useAnalysisProgress,
+  Banner,
+  colors,
+  GlassCard,
+  ModalGrabber,
+  PrimaryButton,
+  radii,
+  ScreenHeader,
+  spacing,
+  typography,
+} from "../../../design-system";
+import { AnalysisForm } from "../../components/AnalysisForm";
+import { useUseCases, UseCasesBundle } from "../../contexts/UseCasesContext";
+import {
   AnalysisStep,
+  useAnalysisProgress,
 } from "../../hooks/useAnalysisProgress";
-import { ModelSource } from "../../../ports/services/ModelSource";
 import { useLanguage } from "../../i18n";
-
-type AIImportScreenProps = {
-  navigation: StackNavigationProp<UploadStackParamList, "AIImportScreen">;
-  analyzePdfUseCase: AnalyzePdfUseCase;
-  getReferenceRangeUseCase: GetReferenceRangeUseCase;
-  modelSource: ModelSource;
-};
 
 /** `null` tant qu'on ne sait pas si l'app embarque un modèle. */
 function useHasModel(modelSource: ModelSource): boolean | null {
@@ -47,290 +46,175 @@ function useHasModel(modelSource: ModelSource): boolean | null {
   return hasModel;
 }
 
-export const AIImportScreen: React.FC<AIImportScreenProps> = ({
-  analyzePdfUseCase,
-  getReferenceRangeUseCase,
-  modelSource,
-}) => {
-  const { t } = useLanguage();
-
-  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [pendingImport, setPendingImport] = useState<PendingAnalysis | null>(
-    null
-  );
-  const hasModel = useHasModel(modelSource);
-  const { steps, reset } = useAnalysisProgress(analyzePdfUseCase.getEventBus());
-  const canImport = hasModel === true && !isAnalyzing;
-
-  const pickAndProcess = async (
-    pickDocument: () => Promise<string | null>
-  ): Promise<void> => {
-    if (!canImport) return;
-    setIsAnalyzing(true);
-    reset();
-    try {
-      const uri = await pickDocument();
-      if (uri) await extractDocument(uri, analyzePdfUseCase);
-    } catch (err) {
-      handleDocumentProcessingError(err);
-    } finally {
-      setIsAnalyzing(false);
-    }
-  };
-
-  const selectPdfDocument = async (): Promise<string | null> => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: "application/pdf",
-      copyToCacheDirectory: true,
-    });
-
-    if (result.canceled || !result.assets || result.assets.length === 0) {
-      return null;
-    }
-
-    return result.assets[0].uri;
-  };
-
-  const selectPhoto = async (): Promise<string | null> => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 1,
-    });
-    return result.canceled ? null : result.assets[0].uri;
-  };
-
-  /**
-   * Extraction seule : le résultat passe par l'écran de vérification
-   * (AnalysisEditModal) avant tout enregistrement.
-   */
-  const extractDocument = async (
-    uri: string,
-    useCase: AnalyzePdfUseCase
-  ): Promise<void> => {
-    try {
-      const pending = await useCase.extract(uri);
-      setPendingImport(pending);
-    } finally {
-      useCase.removeProcessingListeners();
-    }
-  };
-
-  const handleImportSaved = (): void => {
-    setPendingImport(null);
-    setSuccessMessage(t.upload.saved);
-    setTimeout(() => setSuccessMessage(null), 5000);
-  };
-
-  /* eslint-disable @typescript-eslint/no-explicit-any */
-  /* eslint-disable @typescript-eslint/no-unused-vars */
-  const handleDocumentProcessingError = (err: any): void => {
-    Alert.alert(t.common.error, t.upload.readError);
-  };
-
-  return (
-    <ScreenLayout scrollable={false}>
-      <View style={styles.contentWrapper}>
-        <Text style={styles.description}>{t.upload.description}</Text>
-
-        {successMessage && (
-          <View style={styles.successContainer}>
-            <Text style={styles.successText}>{successMessage}</Text>
-          </View>
-        )}
-
-        {hasModel === false && (
-          <View style={styles.modelContainer}>
-            <Text style={styles.modelText}>{t.upload.noModel}</Text>
-          </View>
-        )}
-
-        <TouchableOpacity
-          style={[styles.uploadButton, !canImport && styles.disabledButton]}
-          onPress={() => pickAndProcess(selectPdfDocument)}
-          disabled={!canImport}
-        >
-          {isAnalyzing ? (
-            <ActivityIndicator
-              size="small"
-              color="#ffffff"
-              style={styles.buttonSpinner}
-            />
-          ) : (
-            <Text style={styles.uploadButtonText}>{t.upload.selectPdf}</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.secondaryButton, !canImport && styles.disabledButton]}
-          onPress={() => pickAndProcess(selectPhoto)}
-          disabled={!canImport}
-        >
-          <Text style={styles.uploadButtonText}>{t.upload.choosePhoto}</Text>
-        </TouchableOpacity>
-
-        {isAnalyzing && steps.length > 0 && (
-          <ProcessingStepsIndicator steps={steps} />
-        )}
-      </View>
-
-      {pendingImport && (
-        <AnalysisEditModal
-          visible={true}
-          analysis={pendingImport.analysis}
-          title={t.upload.verifyTitle}
-          getReferenceRangeUseCase={getReferenceRangeUseCase}
-          confidence={pendingImport.confidence}
-          warnings={pendingImport.warnings}
-          onSave={async (analysis) => {
-            await analyzePdfUseCase.save(analysis);
-          }}
-          onSaved={handleImportSaved}
-          onClose={() => setPendingImport(null)}
-        />
-      )}
-    </ScreenLayout>
-  );
+const selectPdf = async (): Promise<string | null> => {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: "application/pdf",
+    copyToCacheDirectory: true,
+  });
+  return result.canceled ? null : result.assets[0]?.uri ?? null;
 };
 
-const ProcessingStepsIndicator = ({ steps }: { steps: AnalysisStep[] }) => {
+const selectPhoto = async (): Promise<string | null> => {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    quality: 1,
+  });
+  return result.canceled ? null : result.assets[0]?.uri ?? null;
+};
+
+const STEP_ICONS = {
+  completed: { name: "checkmark-circle", color: colors.successDeep },
+  failed: { name: "alert-circle", color: colors.danger },
+} as const;
+
+function Steps({ steps }: { steps: AnalysisStep[] }) {
   const { t } = useLanguage();
 
   return (
-    <View style={styles.processingStepsContainer}>
+    <GlassCard style={styles.steps}>
+      {steps.length === 0 && <ActivityIndicator color={colors.primary} />}
       {steps.map(({ label, status }) => (
-        <View key={label} style={styles.processingStepRow}>
-          {status === "completed" ? (
-            <Ionicons name="checkmark-circle" size={24} color="#00d97e" />
-          ) : status === "failed" ? (
-            <Ionicons name="alert-circle" size={24} color="#e63757" />
+        <View key={label} style={styles.step}>
+          {status === "in_progress" ? (
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
-            <ActivityIndicator size="small" color="#2c7be5" />
+            <Ionicons {...STEP_ICONS[status]} size={20} />
           )}
-          <Text
-            style={[
-              styles.processingStepText,
-              status === "completed" && styles.completedStepText,
-              status === "in_progress" && styles.activeStepText,
-              status === "failed" && styles.failedStepText,
-            ]}
-          >
-            {t.status(label)}
-          </Text>
+          <Text style={typography.small}>{t.status(label)}</Text>
         </View>
       ))}
+    </GlassCard>
+  );
+}
+
+function AIImport({ bundle }: { bundle: UseCasesBundle }) {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const { bottom } = useSafeAreaInsets();
+  const { analyzePdfUseCase, modelSource } = bundle;
+  const hasModel = useHasModel(modelSource);
+  const { steps, reset } = useAnalysisProgress(analyzePdfUseCase.getEventBus());
+  const [isReading, setIsReading] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  const [pending, setPending] = useState<PendingAnalysis | null>(null);
+
+  const read = async (select: () => Promise<string | null>) => {
+    setHasFailed(false);
+    try {
+      const uri = await select();
+      if (!uri) return;
+      reset();
+      setIsReading(true);
+      // Rien n'est enregistré avant la vérification.
+      setPending(await analyzePdfUseCase.extract(uri));
+    } catch (error) {
+      console.error("Failed to read the document", error);
+      setHasFailed(true);
+    } finally {
+      analyzePdfUseCase.removeProcessingListeners();
+      setIsReading(false);
+    }
+  };
+
+  if (pending) {
+    return (
+      <AnalysisForm
+        title={t.upload.verifyTitle}
+        analysis={pending.analysis}
+        confidence={pending.confidence}
+        warnings={pending.warnings}
+        onSave={async (analysis) => {
+          await analyzePdfUseCase.save(analysis);
+          router.dismissTo("/");
+        }}
+        onCancel={() => setPending(null)}
+      />
+    );
+  }
+
+  return (
+    <>
+      <ScreenHeader
+        title={t.upload.aiTitle}
+        subtitle={t.upload.importSubtitle}
+        onBack={() => router.back()}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: bottom + spacing[8] },
+        ]}
+      >
+        {hasFailed && <Banner kind="error">{t.upload.readError}</Banner>}
+        {hasModel === false && (
+          <Banner kind="warning">{t.upload.noModel}</Banner>
+        )}
+        {isReading ? (
+          <Steps steps={steps} />
+        ) : (
+          <View style={styles.zone}>
+            <View style={styles.icon}>
+              <Ionicons name="scan" size={26} color={colors.primary} />
+            </View>
+            <Text style={typography.lead}>{t.upload.selectTitle}</Text>
+            <Text style={typography.small}>{t.upload.selectHint}</Text>
+            <PrimaryButton
+              size="lg"
+              disabled={!hasModel}
+              onPress={() => read(selectPdf)}
+              style={styles.button}
+            >
+              {t.upload.selectPdf}
+            </PrimaryButton>
+            <PrimaryButton
+              size="lg"
+              disabled={!hasModel}
+              onPress={() => read(selectPhoto)}
+              style={styles.button}
+            >
+              {t.upload.choosePhoto}
+            </PrimaryButton>
+          </View>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+export function AIImportScreen() {
+  const { bundle } = useUseCases();
+
+  return (
+    <View style={styles.root}>
+      <ModalGrabber />
+      {bundle && <AIImport bundle={bundle} />}
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  contentWrapper: {
-    flex: 1,
-    justifyContent: "center",
+  root: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: spacing[4], gap: spacing[3] },
+  zone: {
     alignItems: "center",
-    padding: 20,
-    paddingTop: 40,
+    gap: spacing[3],
+    paddingVertical: spacing[6],
+    paddingHorizontal: spacing[5],
+    backgroundColor: colors.bgBlue,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.primary,
+    borderRadius: radii["2xl"],
   },
-  description: {
-    fontSize: 16,
-    color: "#5a7184",
-    textAlign: "center",
-    marginBottom: 30,
-    lineHeight: 22,
-  },
-  uploadButton: {
-    backgroundColor: "#2c7be5",
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 8,
-    flexDirection: "row",
+  icon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 200,
+    backgroundColor: colors.bgElevated,
   },
-  disabledButton: {
-    backgroundColor: "#a0c7f0",
-  },
-  uploadButtonText: {
-    color: "white",
-    fontSize: 16,
-    fontWeight: "bold",
-    textAlign: "center",
-  },
-  buttonSpinner: {
-    marginRight: 10,
-  },
-  secondaryButton: {
-    backgroundColor: "#2c7be5",
-    paddingVertical: 15,
-    paddingHorizontal: 30,
-    borderRadius: 8,
-    alignItems: "center",
-    minWidth: 200,
-    marginTop: 12,
-  },
-  modelContainer: {
-    backgroundColor: "white",
-    borderRadius: 8,
-    padding: 15,
-    marginBottom: 20,
-    width: "100%",
-    alignItems: "center",
-  },
-  modelText: {
-    color: "#5a7184",
-    fontSize: 14,
-    textAlign: "center",
-    marginTop: 5,
-  },
-  successContainer: {
-    backgroundColor: "rgba(0, 217, 126, 0.1)",
-    borderColor: "#00d97e",
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 15,
-    marginBottom: 20,
-    width: "100%",
-    alignItems: "center",
-  },
-  successText: {
-    color: "#00a86b",
-    fontSize: 14,
-    textAlign: "center",
-    marginBottom: 5,
-  },
-  processingStepsContainer: {
-    marginTop: 20,
-    width: "100%",
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 15,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  processingStepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 6,
-  },
-  processingStepText: {
-    marginLeft: 10,
-    fontSize: 14,
-    color: "#95aac9",
-  },
-  completedStepText: {
-    color: "#00d97e",
-    fontWeight: "500",
-  },
-  activeStepText: {
-    color: "#2c7be5",
-    fontWeight: "bold",
-  },
-  failedStepText: {
-    color: "#e63757",
-    fontWeight: "600",
-  },
+  button: { alignSelf: "stretch" },
+  steps: { padding: spacing[4], gap: spacing[3] },
+  step: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
 });

@@ -1,87 +1,35 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { StackNavigationProp } from "@react-navigation/stack";
-import { colorPalette } from "../../config/themes";
-import { ParamListBase } from "@react-navigation/native";
-import { useLanguage } from "../i18n";
+import { StyleSheet, Text, View } from "react-native";
+import { colors, spacing, typography } from "../../design-system";
 
-interface EmptyStateProps {
-  navigation: StackNavigationProp<ParamListBase>;
-  message: string;
-  subMessage: string;
-  iconName: keyof typeof Ionicons.glyphMap;
+interface Props {
+  title?: string;
+  hint: string;
+  children?: React.ReactNode;
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({
-  navigation,
-  message,
-  subMessage,
-  iconName,
-}) => {
-  const { t } = useLanguage();
-
+export function EmptyState({ title, hint, children }: Props) {
   return (
-    <View style={styles.centered}>
-      <Ionicons name={iconName} size={60} color={colorPalette.neutral.light} />
-      <Text style={styles.emptyText}>{message}</Text>
-      <Text style={styles.emptySubtext}>{subMessage}</Text>
-      <TouchableOpacity
-        style={styles.uploadButton}
-        onPress={() => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (navigation as any).navigate("Upload");
-        }}
-      >
-        <Ionicons
-          name="cloud-upload-outline"
-          size={20}
-          color={colorPalette.neutral.white}
-          style={styles.buttonIcon}
-        />
-        <Text style={styles.uploadButtonText}>{t.analysis.importReport}</Text>
-      </TouchableOpacity>
+    <View style={styles.box}>
+      {title && <Text style={[typography.lead, styles.text]}>{title}</Text>}
+      <Text style={[typography.small, styles.text]}>{hint}</Text>
+      {children}
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    justifyContent: "center",
+  box: {
+    marginHorizontal: spacing[4],
+    marginTop: spacing[3],
+    padding: spacing[6],
+    gap: spacing[2],
     alignItems: "center",
-    padding: 20,
+    backgroundColor: colors.bgElevated,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border,
   },
-  emptyText: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: colorPalette.neutral.main,
-    textAlign: "center",
-  },
-  emptySubtext: {
-    fontSize: 16,
-    color: colorPalette.neutral.light,
-    textAlign: "center",
-    marginTop: 8,
-    marginBottom: 24,
-  },
-  uploadButton: {
-    backgroundColor: colorPalette.primary.main,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    marginBottom: 12,
-    width: 200,
-  },
-  uploadButtonText: {
-    color: colorPalette.neutral.white,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  buttonIcon: {
-    marginRight: 8,
-  },
+  text: { textAlign: "center" },
 });
