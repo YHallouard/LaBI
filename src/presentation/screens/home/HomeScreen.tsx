@@ -29,9 +29,12 @@ import { EmptyState } from "../../components/EmptyState";
 import { useUseCases } from "../../contexts/UseCasesContext";
 import { buildCategories, useMarkerCharts } from "../../hooks/useMarkerCharts";
 import { useLanguage } from "../../i18n";
+import { CardRow, toRows } from "../../layout/CardRow";
+import { wideContent } from "../../layout/widths";
 import {
   hasSystemTabBar,
   tabInsetAdjustment,
+  useTabColumns,
   useTabInsets,
 } from "../../navigation/tabs";
 import { BalanceCard } from "./BalanceCard";
@@ -78,6 +81,7 @@ export function HomeScreen() {
   const router = useRouter();
   const safeArea = useSafeAreaInsets();
   const insets = useTabInsets();
+  const columns = useTabColumns();
   const { data, pinned, togglePin, error } = useMarkerCharts();
   const { profile, magnitudes, age } = useHealthSummary();
 
@@ -156,12 +160,16 @@ export function HomeScreen() {
             </PrimaryButton>
           </EmptyState>
         ) : (
-          pinnedSeries.map((series) => (
-            <PinnedChartCard
-              key={series.key}
-              series={series}
-              onUnpin={togglePin}
-            />
+          toRows(pinnedSeries, columns).map((row) => (
+            <CardRow key={row[0].key} columns={columns}>
+              {row.map((series) => (
+                <PinnedChartCard
+                  key={series.key}
+                  series={series}
+                  onUnpin={togglePin}
+                />
+              ))}
+            </CardRow>
           ))
         )}
       </>
@@ -175,13 +183,12 @@ export function HomeScreen() {
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior={tabInsetAdjustment}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: insets.top + spacing[3],
-            paddingBottom: insets.bottom,
-          },
-        ]}
+        contentContainerStyle={{
+          paddingTop: insets.top + spacing[3],
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        }}
       >
         <LinearGradient
           pointerEvents="none"
@@ -195,13 +202,15 @@ export function HomeScreen() {
           locations={[0, 0.3, 0.55, 0.75, 1]}
           style={styles.gradient}
         />
-        <ProfileHero
-          profile={profile}
-          age={age}
-          analysesCount={count}
-          onOpenSettings={openSettings}
-        />
-        {renderContent()}
+        <View style={styles.content}>
+          <ProfileHero
+            profile={profile}
+            age={age}
+            analysesCount={count}
+            onOpenSettings={openSettings}
+          />
+          {renderContent()}
+        </View>
       </Animated.ScrollView>
       <CompactBar
         progress={compactProgress}
@@ -214,7 +223,7 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: spacing[4], gap: spacing[4] },
+  content: { ...wideContent, paddingHorizontal: spacing[4], gap: spacing[4] },
   gradient: {
     position: "absolute",
     top: -GRADIENT_OVERFLOW,

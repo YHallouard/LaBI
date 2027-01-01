@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -13,7 +13,13 @@ import {
 import { useLanguage } from "../i18n";
 import type { MarkerCategory, MarkerSeries } from "../hooks/useMarkerCharts";
 import { isOutOfRange } from "../hooks/useReferenceRanges";
-import { tabInsetAdjustment, useTabInsets } from "../navigation/tabs";
+import { CardRow, toRows } from "../layout/CardRow";
+import { wideContent } from "../layout/widths";
+import {
+  tabInsetAdjustment,
+  useTabColumns,
+  useTabInsets,
+} from "../navigation/tabs";
 import { PinButton } from "./PinButton";
 import { TrendChart } from "./TrendChart";
 
@@ -42,61 +48,59 @@ function MarkerCard({ series, isPinned, onTogglePin, onOpenInfo }: CardProps) {
   ];
 
   return (
-    <View style={styles.card}>
-      <GlassCard radius={radii.xl} style={styles.cardContent}>
-        <View style={styles.header}>
-          <Pressable
-            onPress={() => onOpenInfo(series)}
-            accessibilityRole="button"
-            style={styles.title}
-          >
-            <View style={styles.name}>
-              <Text style={[typography.lead, styles.nameText]}>
-                {t.lab.name(key)}
-              </Text>
-              <Ionicons
-                name="information-circle-outline"
-                size={16}
-                color={colors.textBody}
-              />
-            </View>
-            <Text
-              style={[
-                typography.caption,
-                styles.latest,
-                isOutOfRange(latest, range) && { color: colors.danger },
-              ]}
-            >
-              {format(latest)} {unit}
-              {refMin !== undefined && refMax !== undefined
-                ? ` · ${t.charts.range(refMin, refMax)}`
-                : ""}
+    <GlassCard radius={radii.xl} style={styles.cardContent}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => onOpenInfo(series)}
+          accessibilityRole="button"
+          style={styles.title}
+        >
+          <View style={styles.name}>
+            <Text style={[typography.lead, styles.nameText]}>
+              {t.lab.name(key)}
             </Text>
-          </Pressable>
-          <PinButton labKey={key} isPinned={isPinned} onToggle={onTogglePin} />
-        </View>
-        <View style={styles.stats}>
-          {stats.map(({ label, value }) => (
-            <StatCard
-              key={label}
-              label={label}
-              value={format(value)}
-              unit={unit}
-              alert={isOutOfRange(value, range)}
+            <Ionicons
+              name="information-circle-outline"
+              size={16}
+              color={colors.textBody}
             />
-          ))}
-        </View>
-        {points.length > 1 && (
-          <TrendChart
-            points={points}
-            refMin={refMin}
-            refMax={refMax}
-            height={130}
-            axes="full"
+          </View>
+          <Text
+            style={[
+              typography.caption,
+              styles.latest,
+              isOutOfRange(latest, range) && { color: colors.danger },
+            ]}
+          >
+            {format(latest)} {unit}
+            {refMin !== undefined && refMax !== undefined
+              ? ` · ${t.charts.range(refMin, refMax)}`
+              : ""}
+          </Text>
+        </Pressable>
+        <PinButton labKey={key} isPinned={isPinned} onToggle={onTogglePin} />
+      </View>
+      <View style={styles.stats}>
+        {stats.map(({ label, value }) => (
+          <StatCard
+            key={label}
+            label={label}
+            value={format(value)}
+            unit={unit}
+            alert={isOutOfRange(value, range)}
           />
-        )}
-      </GlassCard>
-    </View>
+        ))}
+      </View>
+      {points.length > 1 && (
+        <TrendChart
+          points={points}
+          refMin={refMin}
+          refMax={refMax}
+          height={130}
+          axes="full"
+        />
+      )}
+    </GlassCard>
   );
 }
 
@@ -145,18 +149,28 @@ export function MarkerList({
 }: Props) {
   const { t } = useLanguage();
   const insets = useTabInsets();
+  const columns = useTabColumns();
   const [info, setInfo] = useState<MarkerSeries | null>(null);
+  const sections = useMemo(
+    () =>
+      categories.map(({ title, data }) => ({
+        title,
+        data: toRows(data, columns),
+      })),
+    [categories, columns]
+  );
 
   return (
     <View style={styles.root}>
       <SectionList
-        sections={categories}
-        keyExtractor={({ key }) => key}
+        sections={sections}
+        keyExtractor={([first]) => first.key}
+        style={{ marginLeft: insets.left, marginRight: insets.right }}
         contentInsetAdjustmentBehavior={tabInsetAdjustment}
-        contentContainerStyle={{
-          paddingTop: insets.top,
-          paddingBottom: insets.bottom,
-        }}
+        contentContainerStyle={[
+          wideContent,
+          { paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -170,12 +184,19 @@ export function MarkerList({
           </Text>
         )}
         renderItem={({ item }) => (
-          <MarkerCard
-            series={item}
-            isPinned={pinned.includes(item.key)}
-            onTogglePin={onTogglePin}
-            onOpenInfo={setInfo}
-          />
+          <View style={styles.row}>
+            <CardRow columns={columns}>
+              {item.map((series) => (
+                <MarkerCard
+                  key={series.key}
+                  series={series}
+                  isPinned={pinned.includes(series.key)}
+                  onTogglePin={onTogglePin}
+                  onOpenInfo={setInfo}
+                />
+              ))}
+            </CardRow>
+          </View>
         )}
       />
       <BottomSheet visible={info !== null} onClose={() => setInfo(null)}>
@@ -192,7 +213,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing[5],
     paddingBottom: spacing[2],
   },
-  card: { paddingHorizontal: spacing[4], paddingBottom: spacing[3] },
+  row: { paddingHorizontal: spacing[4], paddingBottom: spacing[3] },
   cardContent: { padding: spacing[4], gap: spacing[3] },
   header: { flexDirection: "row", alignItems: "center", gap: spacing[2] },
   title: { flex: 1 },

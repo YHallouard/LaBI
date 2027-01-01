@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassSurface } from "../../design-system/components/GlassSurface";
 import { colors, radii } from "../../design-system/tokens";
 import { useLanguage } from "../i18n";
+import { SIDE_BAR_WIDTH, useHasSideBar } from "./tabs";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -57,14 +58,19 @@ function useKeyboardVisible(): boolean {
   return visible;
 }
 
-/** Android et iPhone avant iOS 26 : les mêmes accès que la barre d'Apple. */
+/**
+ * Android et iOS avant la version 26 : les mêmes accès que la barre d'Apple.
+ * En bas sur un téléphone, à gauche dans une fenêtre large.
+ */
 export function PillTabBar({ state, emitter, navigateToTab }: PillTabBarProps) {
   const { t } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const hasSideBar = useHasSideBar();
   const isKeyboardVisible = useKeyboardVisible();
 
-  if (isKeyboardVisible) return null;
+  // À gauche, la barre ne gêne pas la saisie : la cacher décalerait la page.
+  if (isKeyboardVisible && !hasSideBar) return null;
 
   const isFocused = (name: string) => state.routes[state.index].name === name;
 
@@ -81,14 +87,26 @@ export function PillTabBar({ state, emitter, navigateToTab }: PillTabBarProps) {
 
   return (
     <View
-      style={[styles.bar, { bottom: Math.max(insets.bottom + 6, 22) }]}
+      style={
+        hasSideBar
+          ? [
+              styles.sideBar,
+              {
+                width: SIDE_BAR_WIDTH + insets.left,
+                paddingLeft: insets.left,
+                paddingTop: insets.top,
+                paddingBottom: insets.bottom,
+              },
+            ]
+          : [styles.bar, { bottom: Math.max(insets.bottom + 6, 22) }]
+      }
       pointerEvents="box-none"
     >
       <View style={styles.shadow}>
         <GlassSurface
           radius={radii.pill}
           borderColor={GLASS_BORDER}
-          style={styles.pill}
+          style={[styles.pill, hasSideBar && styles.column]}
         >
           {PILL_TABS.map(({ name, labelKey, active, inactive }) => {
             const focused = isFocused(name);
@@ -106,14 +124,16 @@ export function PillTabBar({ state, emitter, navigateToTab }: PillTabBarProps) {
                   size={22}
                   color={color}
                 />
-                <Text style={[styles.label, { color }]}>{t.tabs[labelKey]}</Text>
+                <Text style={[styles.label, { color }]}>
+                  {t.tabs[labelKey]}
+                </Text>
               </Pressable>
             );
           })}
         </GlassSurface>
       </View>
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, hasSideBar && styles.column]}>
         <Pressable
           onPress={() => open("search")}
           accessibilityRole="tab"
@@ -151,10 +171,15 @@ export function PillTabBar({ state, emitter, navigateToTab }: PillTabBarProps) {
 }
 
 export function PillTabs() {
+  const hasSideBar = useHasSideBar();
+
   return (
     <Tabs
       tabBar={(props) => <PillTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{
+        headerShown: false,
+        tabBarPosition: hasSideBar ? "left" : "bottom",
+      }}
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="charts" />
@@ -175,6 +200,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     zIndex: 100,
   },
+  sideBar: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: colors.bg,
+  },
+  column: { flexDirection: "column" },
   shadow: {
     borderRadius: radii.pill,
     shadowColor: "#12263F",

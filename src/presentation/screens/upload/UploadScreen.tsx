@@ -12,6 +12,7 @@ import {
   typography,
 } from "../../../design-system";
 import { useLanguage } from "../../i18n";
+import { readableContent } from "../../layout/widths";
 import { tabInsetAdjustment, useTabInsets } from "../../navigation/tabs";
 
 function UploadChoices() {
@@ -107,13 +108,16 @@ export function UploadScreen() {
 /** Le même choix dans l'onglet « Importer » de la barre d'Apple. */
 export function UploadTabScreen() {
   const { t } = useLanguage();
-  const { top, bottom } = useTabInsets();
+  const { top, bottom, left, right } = useTabInsets();
 
   return (
     <ScrollView
-      style={styles.root}
+      style={[styles.root, { paddingLeft: left, paddingRight: right }]}
       contentInsetAdjustmentBehavior={tabInsetAdjustment}
-      contentContainerStyle={{ paddingTop: top, paddingBottom: bottom }}
+      contentContainerStyle={[
+        readableContent,
+        { paddingTop: top, paddingBottom: bottom },
+      ]}
     >
       <ScreenHeader title={t.upload.title} subtitle={t.upload.choose} />
       <UploadChoices />
